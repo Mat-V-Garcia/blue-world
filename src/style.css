@@ -28,10 +28,13 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #8fbbe6; f
 .screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: linear-gradient(#f7b98a, #f3d6a8); }
 #win.screen { background: #f7b98acc; }
 .screen .art { position: absolute; inset: 0; background-size: cover; background-position: 70% center; }
-#title.screen { background: #4f8fd6; align-items: flex-start; padding-top: 6vh; }
+#title.screen { background: #4f8fd6; align-items: flex-start; padding: 6vh 0 4vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+/* the card can be taller than a phone now (three rows of levels): it scrolls, the picture stays put */
+#title .art { position: fixed; }
 /* Wide screens: card on the left over the open sky, lizard visible on the right */
 @media (min-aspect-ratio: 4/3) {
-  #title.screen { align-items: center; justify-content: flex-start; padding: 0 0 0 6vw; }
+  #title.screen { justify-content: flex-start; padding: 3vh 0 3vh 6vw; }
+  #title .panel { margin-block: auto; } /* centred when it fits, scrollable from the top when it doesn't */
   #title .art { background-position: center; }
 }
 #title .panel { background: #fff6e8ee; }
@@ -94,6 +97,8 @@ body.touch-mode .mouse-only { display: none; }
 .levels .row-title { margin: 12px 0 6px; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
 .lvl.inv:not(.here):not([disabled]) { background: #2a1d24; color: #ffd9cf; border-color: #c8402f; box-shadow: 0 3px 0 #7a1f17; }
 #title .art.inverted { filter: invert(1); }
+#title .art.blue { filter: grayscale(1) sepia(1) hue-rotate(180deg) saturate(2.4) brightness(1.08); } /* Blue World: the desert picture painted all in blues */
+.lvl.fin:not(.here):not([disabled]) { background: #dcecff; color: #173a6b; border-color: #3f7fd0; box-shadow: 0 3px 0 #2a5ea6; }
 .lvl { font-size: 15px; padding: 7px 14px; background: #fff; color: #4a2f22; box-shadow: 0 3px 0 #d79a6a; border: 2px solid #f0d9c2; }
 .lvl span { font-weight: 600; }
 .lvl.here { background: #1d6fb0; color: #fff; border-color: #1d6fb0; box-shadow: 0 3px 0 #134c79; }

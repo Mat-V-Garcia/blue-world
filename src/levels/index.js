@@ -1,4 +1,4 @@
-// The six regular levels, in order. Each level module exports build(scene, { inverted }),
+// The six regular levels, in order (the inverted six and the finale follow: see LEVELS). Each level module exports build(scene, { inverted }),
 // which returns { colliders, solids, pebbleSpots, horizonColor, update(dt, t), enemies? }.
 // hint / help / helpTouch: the controls reminders shown in play and on the title screen.
 const REGULAR = [
@@ -81,18 +81,40 @@ const INVERTED_INTROS = [
   'The back yard has turned inside out, and the red kittens are faster and there are more of them. They still only want to play. Ten golden pebbles are hiding in new places.',
   'One last game. Red Mama Cat is quicker with her paw and her pounce, she gets up sooner, and she takes longer to tire out. The last pebble will bring her over the fence!',
 ];
-export const LEVELS = [
-  ...REGULAR,
-  ...REGULAR.map((l, i) => ({
-    ...l, id: l.id + REGULAR.length, inverted: true,
-    name: `Inverted ${l.name.replace(/^The /, '')}`,
-    intro: INVERTED_INTROS[i],
-  })),
+const INVERTED = REGULAR.map((l, i) => ({
+  ...l, id: l.id + REGULAR.length, inverted: true,
+  name: `Inverted ${l.name.replace(/^The /, '')}`,
+  intro: INVERTED_INTROS[i],
+}));
+
+// The finale: what comes after the Inverted Mama Cat. Blue World is the last pebble level,
+// back in its right colours. The final boss will be added after it (as a boss level here);
+// until then `outro` is what the win screen says.
+const FINALE = [
+  {
+    id: 13,
+    finale: true,
+    name: 'Blue World',
+    intro: 'Red Mama Cat is fast asleep and the colours are the right way round again. Past the back fence lie the blue hills that Blue World is named for. Ten golden pebbles are scattered over them, and the baby crocodile lizards who live there are very nosy and a little bit nippy!',
+    title: '/assets/title.jpg',
+    titleTint: 'blue', // the desert picture, tinted blue (see #title .art.blue in style.css)
+    outro: 'Blue World is blue again! But something big is stirring beyond the hills... The final boss is coming soon. Do a victory push-up!',
+    hint: 'WASD move · Mouse look · Space jump (land on enemies!) · F bite · E push-ups scare them · Q drop tail · Shift sprint',
+    help: 'Climb the hills, the boulders and the standing stones · Jump on the baby crocodile lizards or bite them with F · Push-ups (E) scare them off · Q drops your tail to distract them',
+    helpTouch: 'Left thumb: move (push far to run) · Right thumb: drag to look · Jump on the baby crocodile lizards or tap Bite · 💪 scares them · Tail distracts them',
+    load: () => import('./blueHills.js'),
+  },
 ];
+
+export const LEVELS = [...REGULAR, ...INVERTED, ...FINALE];
+// How many levels have to be open before each row of the level picker is: the inverted
+// row opens when Mama Cat (the last regular level) is beaten, the finale after her red twin.
+export const INVERTED_FROM = INVERTED[0].id, FINALE_FROM = FINALE[0].id;
 
 // What a level is called on screen: the boss has no number, so the levels after it
 // keep counting past each boss (Level 1, Boss, Level 2, Boss, Level 3, Boss, and on
-// through the inverted levels: Level 4, Boss, Level 5, Boss, Level 6, Boss).
+// through the inverted levels: Level 4, Boss, Level 5, Boss, Level 6, Boss; then the
+// finale, Level 7).
 export function levelLabel(level) {
   if (level.boss) return 'Boss';
   return `Level ${LEVELS.filter((l) => !l.boss && l.id <= level.id).length}`;

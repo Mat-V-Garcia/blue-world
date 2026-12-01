@@ -58,14 +58,15 @@ test('asking for the boss by address falls back to Level 3 until it is unlocked'
 // the highest level id open, so old saves shift up by one to keep the same levels open.
 import { LEVELS, levelLabel } from '../src/levels/index.js';
 
-test('level order: the six regular levels, then the same six inverted', () => {
+test('level order: the six regular levels, the same six inverted, then Blue World', () => {
   assert.deepEqual(LEVELS.map((l) => l.name), [
     'The Desert', 'The Giant Tarantula', 'Fullerton Shops', 'The Peregrine Falcon', 'The Back Yard', 'Mama Cat',
     'Inverted Desert', 'Inverted Giant Tarantula', 'Inverted Fullerton Shops', 'Inverted Peregrine Falcon', 'Inverted Back Yard', 'Inverted Mama Cat',
+    'Blue World',
   ]);
-  assert.deepEqual(LEVELS.map((l) => l.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-  assert.deepEqual(LEVELS.map(levelLabel), ['Level 1', 'Boss', 'Level 2', 'Boss', 'Level 3', 'Boss', 'Level 4', 'Boss', 'Level 5', 'Boss', 'Level 6', 'Boss']);
-  assert.deepEqual(LEVELS.map((l) => !!l.inverted), [false, false, false, false, false, false, true, true, true, true, true, true]);
+  assert.deepEqual(LEVELS.map((l) => l.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+  assert.deepEqual(LEVELS.map(levelLabel), ['Level 1', 'Boss', 'Level 2', 'Boss', 'Level 3', 'Boss', 'Level 4', 'Boss', 'Level 5', 'Boss', 'Level 6', 'Boss', 'Level 7']);
+  assert.deepEqual(LEVELS.map((l) => !!l.inverted), [false, false, false, false, false, false, true, true, true, true, true, true, false]);
 });
 
 test('each inverted level is its regular level again: same place, same kind, its own story', () => {
@@ -83,6 +84,19 @@ test('the inverted levels stay locked until Mama Cat is beaten', async () => {
   assert.equal(await withBrowser(7, '?level=7', (m) => m.currentLevelId()), 7);
   assert.equal(await withBrowser(12, '?level=12', (m) => m.currentLevelId()), 12);
   assert.equal(await withBrowser(12, '?level=99', (m) => m.currentLevelId()), 12);
+});
+
+test('Blue World, the finale, stays locked until the Inverted Mama Cat is beaten', async () => {
+  const blue = LEVELS[12];
+  assert.equal(blue.name, 'Blue World');
+  assert.ok(blue.finale && !blue.inverted && !blue.boss); // right colours, an ordinary pebble level
+  assert.ok(blue.outro.includes('final boss'));           // the win screen says what comes next
+  assert.equal(await withBrowser(12, '?level=13', (m) => m.currentLevelId()), 12); // her level open, not beaten
+  assert.equal(await withBrowser(13, '?level=13', (m) => m.currentLevelId()), 13);
+  assert.equal(await withBrowser(13, '?level=99', (m) => m.currentLevelId()), 13);
+  const m = await import('../src/levels/index.js');
+  assert.equal(m.INVERTED_FROM, 7);
+  assert.equal(m.FINALE_FROM, 13);
 });
 
 test('progress saved before the inverted levels existed is left as it is', () => {

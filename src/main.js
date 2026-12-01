@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { terrainHeight, footprint } from './world.js';
-import { LEVELS, levelLabel, currentLevelId, unlockedLevel, unlockLevel, migrateUnlocks } from './levels/index.js';
+import { LEVELS, INVERTED_FROM, FINALE_FROM, levelLabel, currentLevelId, unlockedLevel, unlockLevel, migrateUnlocks } from './levels/index.js';
 import { harder } from './levels/inverted.js';
 import { loadKittenModel, createSimpleKitten } from './kittenModel.js';
 import { loadPigeonModel, createSimplePigeon } from './pigeonModel.js';
@@ -9,6 +9,7 @@ import { createLizardModel } from './lizardModel.js';
 import { loadFalconModel, createSimpleFalcon } from './falconModel.js';
 import { createTarantulas, createSimpleSpider } from './enemies.js';
 import { loadSpiderModel } from './spiderModel.js';
+import { loadCrocModel, createSimpleCroc } from './crocModel.js';
 import { createTouchControls, isTouchDevice } from './touch.js';
 import { Player, CLING_GAP } from './player.js';
 import { createPebbles, createDust } from './pebbles.js';
@@ -168,6 +169,7 @@ const ENEMY_MODELS = {
   tarantula: [loadSpiderModel, createSimpleSpider],
   pigeon: [loadPigeonModel, createSimplePigeon],
   kitten: [loadKittenModel, createSimpleKitten],
+  croc: [loadCrocModel, createSimpleCroc], // baby crocodile lizards on the blue hills
   falcon: [loadFalconModel, createSimpleFalcon], // the boss at the shops (no small ones)
 };
 
@@ -338,7 +340,7 @@ function goToLevel(id, autostart) {
 
 // Title screen: this level's name, story and picture, plus a picker for unlocked levels.
 function setupTitle() {
-  document.title = LEVEL_ID === 1 ? 'Blue World' : `Blue World · ${LEVEL.name}`;
+  document.title = LEVEL_ID === 1 || LEVEL.name === 'Blue World' ? 'Blue World' : `Blue World · ${LEVEL.name}`;
   $('level-name').textContent = `${levelLabel(LEVEL)} · ${LEVEL.name}`;
   $('level-intro').textContent = LEVEL.intro;
   $('hint').textContent = LEVEL.hint;
@@ -346,16 +348,19 @@ function setupTitle() {
   $('help-touch').textContent = LEVEL.helpTouch;
   document.querySelector('#title .art').style.backgroundImage = `url('${LEVEL.title}')`;
   document.querySelector('#title .art').classList.toggle('inverted', !!LEVEL.inverted); // the picture flips too
+  document.querySelector('#title .art').classList.toggle('blue', LEVEL.titleTint === 'blue'); // ...or turns blue
   const open = unlockedLevel();
   const button = (l) => {
     const locked = l.id > open, here = l.id === LEVEL_ID;
-    return `<button class="lvl${here ? ' here' : ''}${l.inverted ? ' inv' : ''}" data-id="${l.id}" ${locked ? 'disabled' : ''}>`
+    return `<button class="lvl${here ? ' here' : ''}${l.inverted ? ' inv' : ''}${l.finale ? ' fin' : ''}" data-id="${l.id}" ${locked ? 'disabled' : ''}>`
       + `${locked ? '🔒' : l.boss ? l.icon : levelLabel(l).slice(6)} <span>${l.name}</span></button>`;
   };
-  // two rows: the regular levels, then the inverted ones under their own heading
-  $('levels').innerHTML = `<div class="row">${LEVELS.filter((l) => !l.inverted).map(button).join('')}</div>`
-    + `<div class="row-title">Inverted World${open > LEVELS.length / 2 ? '' : ' · beat Mama Cat to open it'}</div>`
-    + `<div class="row">${LEVELS.filter((l) => l.inverted).map(button).join('')}</div>`;
+  // three rows: the regular levels, then the inverted ones and the finale under their own headings
+  $('levels').innerHTML = `<div class="row">${LEVELS.filter((l) => !l.inverted && !l.finale).map(button).join('')}</div>`
+    + `<div class="row-title">Inverted World${open >= INVERTED_FROM ? '' : ' · beat Mama Cat to open it'}</div>`
+    + `<div class="row">${LEVELS.filter((l) => l.inverted).map(button).join('')}</div>`
+    + `<div class="row-title">Blue World${open >= FINALE_FROM ? '' : ' · beat the Inverted Mama Cat to open it'}</div>`
+    + `<div class="row">${LEVELS.filter((l) => l.finale).map(button).join('')}</div>`;
   $('levels').querySelectorAll('button:not([disabled])').forEach((b) => {
     b.onclick = () => { if (Number(b.dataset.id) !== LEVEL_ID) goToLevel(Number(b.dataset.id), false); };
   });
@@ -693,7 +698,7 @@ function frame(dt) {
         const hasNext = LEVEL_ID < LEVELS.length;
         if (hasNext) unlockLevel(LEVEL_ID + 1);
         $('next').classList.toggle('hidden', !hasNext);
-        $('win-msg').textContent = !hasNext ? 'You finished every level. Do a victory push-up!'
+        $('win-msg').textContent = !hasNext ? (LEVEL.outro ?? 'You finished every level. Do a victory push-up!')
           : LEVELS[LEVEL_ID].boss ? `The boss is unlocked: ${LEVELS[LEVEL_ID].name}!`
             : `${levelLabel(LEVELS[LEVEL_ID])} · ${LEVELS[LEVEL_ID].name} is unlocked!`;
         $('win').classList.remove('hidden');
