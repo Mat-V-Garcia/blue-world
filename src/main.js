@@ -19,7 +19,7 @@ import { createMamaCat } from './mamaCat.js';
 import { loadMamaCatModel } from './mamaCatModel.js';
 import { createFalcon } from './falcon.js';
 import { createStorm, stormLevel } from './storm.js';
-import { createFlip, createRedSkin, faceMask } from './flip.js';
+import { createFlip, createRedSkin } from './flip.js';
 import { INTRO, INTRO_LENGTH, introFor, introBlend, introLetsBossMove, introCamera } from './bossIntro.js';
 
 const TOTAL = 10;
@@ -427,23 +427,16 @@ function endIntro() {
 
 // ---------- Lights out (the inverted Mama Cat) ----------
 // Once her intro is over the fight is in the dark: the picture goes black and only the
-// lizard (and its dropped tail), her face and the ring where she will land can be seen.
+// lizard (and its dropped tail), Mama Cat and the ring where she will land can be seen.
 // The lights come back when she falls asleep. Which boss gets this: ./levels/inverted.js.
-const FACE_R = 0.115;  // how much of her shows round her face, as a share of her length
 let darkWant = 0;      // 0 = lights on, 1 = dark (flip.dark eases towards it)
-let faceBones = [];
-const faceAt = new THREE.Vector3(), boneAt = new THREE.Vector3();
 function setupDark() {
   flip.markDark(scene, lizard.root);
   flip.markDark(scene, tail.piece);
   flip.markDark(scene, boss.rig);
   if (boss.ring) flip.markDark(scene, boss.ring);
-  // the small bones of her face (see ./mamaCatModel.js): their middle is the middle of her face
-  boss.rig.traverse((o) => { if (o.isBone && /^bone_([89]|[1-3]\d)$/.test(o.name)) faceBones.push(o); });
-  faceMask.r.value = FACE_R * (world.boss.scale ?? 6.5);
   const ringMat = boss.ring?.material, ringOwn = ringMat && { color: ringMat.color.clone(), opacity: ringMat.opacity };
   flip.onDarkPass = (on) => {
-    faceMask.on.value = on && faceBones.length ? 1 : 0; // (the stand-in model has no face bones: all of it shows)
     if (!ringMat) return;
     // the ring is drawn dark on the lawn; in the dark it glows instead
     if (on) { ringMat.color.set(0xffe9b8); ringMat.opacity = 0.95; }
@@ -452,11 +445,6 @@ function setupDark() {
 }
 function stepDark(dt) {
   flip.dark = THREE.MathUtils.clamp(flip.dark + Math.sign(darkWant - flip.dark) * dt * 1.2, 0, 1);
-  if (flip.dark <= 0 || !faceBones.length) return;
-  boss.rig.updateMatrixWorld(true); camera.updateMatrixWorld();
-  faceAt.set(0, 0, 0);
-  for (const b of faceBones) faceAt.add(boneAt.setFromMatrixPosition(b.matrixWorld));
-  faceMask.at.value.copy(faceAt.divideScalar(faceBones.length)).applyMatrix4(camera.matrixWorldInverse);
 }
 function skipIntro() { if (intro && intro.t >= INTRO.SKIP_GUARD) endIntro(); }
 function stepIntro(dt) {
@@ -761,4 +749,4 @@ function frame(dt) {
 
 init();
 // handy for debugging / testing in the console
-window.__game = { get player() { return player; }, get pebbles() { return pebbles; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; }, set camPitch(v) { camPitch = v; }, get keys() { return keys; }, get tarantulas() { return tarantulas; }, get hearts() { return hearts; }, get tail() { return tail; }, get level() { return world; }, get state() { return state; }, get boss() { return boss; }, get intro() { return intro; }, faceMask, skipIntro, get storm() { return storm; }, get flip() { return flip; }, setFlipped, start, frame };
+window.__game = { get player() { return player; }, get pebbles() { return pebbles; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; }, set camPitch(v) { camPitch = v; }, get keys() { return keys; }, get tarantulas() { return tarantulas; }, get hearts() { return hearts; }, get tail() { return tail; }, get level() { return world; }, get state() { return state; }, get boss() { return boss; }, get intro() { return intro; }, skipIntro, get storm() { return storm; }, get flip() { return flip; }, setFlipped, start, frame };

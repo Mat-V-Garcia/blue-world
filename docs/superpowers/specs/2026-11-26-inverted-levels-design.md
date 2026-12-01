@@ -44,10 +44,11 @@ is half tired out.
 
 Her fight is also in the dark (`DARK` in `inverted.js`, asked for by Mathew the same
 day): once her intro is over the screen goes black, and all that can be seen is the lizard
-(and its dropped tail), her face, and the ring where a pounce will land, which glows. The
+(and its dropped tail), Mama Cat herself, and the ring where a pounce will land, which glows. The
 lights come back when she falls asleep, and at a restart until her intro has played again.
 The picture is blacked out after it is drawn and those few things are drawn again on top
-(`flip.js`, `markDark`); her red skin is cut down to a ball round the bones of her face.
+(`flip.js`, `markDark`). (At first only her face showed; on 2026-11-30 Mathew asked for
+her whole body.)
 
 The lizard is unchanged (5 hearts, same speeds). Tarantulas and pigeons are still slower
 than a walking lizard; kittens are still slower than a sprint.

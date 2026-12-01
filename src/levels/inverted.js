@@ -42,7 +42,7 @@ export const SET = {
   cat: { DOUBLE: true },
 };
 // The inverted Mama Cat's fight is in the dark: once her intro is over the lights go out,
-// and all that can be seen is the lizard, her face and the ring where she will land.
+// and all that can be seen is the lizard, Mama Cat and the ring where she will land.
 export const DARK = { cat: true };
 const BASE = { tarantula: BOSS, falcon: FALCON, cat: CAT };
 const round = (n) => Math.round(n * 100) / 100;
