@@ -6,7 +6,7 @@ import { greyed, buildTerrain } from './blueHills.js';
 // The final boss — Papa Croc, the baby crocodile lizards' dad. The fight happens in the
 // Hollow: a round, flat, blue-grass dip in the blue hills with a ring of tall standing
 // stones. He is asleep in the middle from the start; the tenth pebble wakes him. His
-// babies live in four burrows at the edge and come out when he calls. His rules are in
+// babies live in five burrows at the edge and come out when he calls. His rules are in
 // ../papaCroc.js, the babies' in ../enemies.js (the `waves` option).
 
 // ---------- Terrain ----------
@@ -29,7 +29,12 @@ export const STONES = Array.from({ length: 8 }, (_, i) => {
   return { x: Math.cos(a) * 24, z: Math.sin(a) * 24, r: 1.05, h: 4.4 + (i % 3) * 0.5 };
 });
 // The babies' burrows, out past the stones.
-export const BURROWS = [[21.5, 21.5], [-21.5, 21.5], [-21.5, -21.5], [21.5, -21.5]].map(([x, z]) => [x * 1.02, z * 1.02]);
+export const BURROWS = [[21.9, 21.9], [-21.9, 21.9], [-21.9, -21.9], [21.9, -21.9], [0, 31]];
+// Two babies live in each burrow: ten in all, and he calls every one of them every round.
+export const BABY_HOMES = BURROWS.flatMap(([x, z]) => {
+  const d = Math.hypot(x, z), sx = -z / d, sz = x / d; // side by side in the doorway
+  return [[x + sx * 0.8, z + sz * 0.8], [x - sx * 0.8, z - sz * 0.8]];
+});
 // The lizard starts at the south edge, looking at the sleeping giant in the middle.
 export const SPAWN = { x: 0, z: -29, yaw: 0 };
 export const PAPA_START = { x: 0, z: 0 };
@@ -50,14 +55,14 @@ export const PEBBLES = [
 // His babies: the same baby crocodile lizards as on the blue hills (a little slower than
 // there, since they come in groups), but they wait in their burrows until he calls.
 export const BABIES = {
-  kind: 'croc', count: 4, waves: true, homes: BURROWS,
+  kind: 'croc', count: 10, waves: true, homes: BABY_HOMES,
   chaseSpeed: 3.4, wanderSpeed: 1.2, notice: 200, giveUp: 200, // once out they follow the lizard anywhere in the hollow
   radius: 0.5, height: 0.4, defeatable: true, scareable: true,
 };
 
 export const BOSS = {
   kind: 'papa', ...PAPA_START, yaw: Math.PI, // asleep facing the lizard's way in
-  health: 5,
+  health: 12,            // twice the other bosses' six
   scale: 8,              // nose to tail tip, in lizard-world units (the lizard is 1.6)
   lightning: false,      // no storm: the sky only warms as the rounds go by, and clears at the end
   party: true,           // beaten = push-ups all round, then the ending

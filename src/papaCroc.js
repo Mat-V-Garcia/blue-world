@@ -5,12 +5,12 @@ import { terrainHeight, footprint, clampToWorld } from './world.js';
 // fight, his family is. He bellows and babies come out of their burrows, while he stomps
 // slowly after the lizard and snaps at it up close. When every baby has been sent home he
 // stops, looks about for them and lies down flat: that is the moment to land on his back.
-// Five landings and he does push-ups back at the lizard, which is lizard for "well
+// Twelve landings (twice an ordinary boss's six) and he does push-ups back at the lizard, which is lizard for "well
 // played". Nobody is hurt. Like the other bosses he is never a solid collider: main.js
 // acts on the events update() reports.
 export const PAPA = {
-  HEALTH: 5,
-  WAVES: [2, 3, 3, 4, 4],            // babies called in each round
+  HEALTH: 12,                        // twice as much as the other bosses (6): Mathew's call
+  WAVES: [10],                       // babies called in each round (the last number repeats): ten every time, Mathew's call
   WALK: 2.6,                         // far slower than the lizard's walk (5.5)
   CROSS_BELOW: 0.5, CROSS_WALK: 3.1, CROSS_WINDUP: 0.6, // from half way: a little quicker
   SNAP_RANGE: 4.6, SNAP_REACH: 5.4, SNAP_ARC: 0.8,  // starts a snap this close; his jaws reach this far, this wide (radians each side)

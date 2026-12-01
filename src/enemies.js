@@ -305,7 +305,7 @@ export function createTarantulas(scene, colliders, pebbleSpots, makeSpider, cfg 
     // The ending: everyone comes out and stands in a half ring round `center`, on the side `towards` (an angle).
     party(center, r = 5, towards = 0) {
       spiders.forEach((s, i) => {
-        const a = towards + (i % 2 ? 1 : -1) * (0.3 + 0.3 * Math.floor(i / 2)); // either side of that way, so the lizard can see past them
+        const a = towards + (i % 2 ? 1 : -1) * (0.3 + 0.22 * Math.floor(i / 2)); // either side of that way, so the lizard can see past them
         const x = center.x + Math.sin(a) * r, z = center.z + Math.cos(a) * r;
         s.away = false; s.alive = true; s.state = 'party'; s.partyT = i * 0.4;
         s.pos.set(x, terrainHeight(x, z), z);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createPapaCroc, PAPA } from '../src/papaCroc.js';
 import { setGround } from '../src/world.js';
-import { terrainHeight, HOLLOW_R, RADIUS, STONES, BURROWS, PEBBLES, SPAWN, PAPA_START, BABIES, BOSS } from '../src/levels/papaCroc.js';
+import { terrainHeight, HOLLOW_R, RADIUS, STONES, BURROWS, BABY_HOMES, PEBBLES, SPAWN, PAPA_START, BABIES, BOSS } from '../src/levels/papaCroc.js';
 import { introFor } from '../src/bossIntro.js';
 
 const WALK = 5.5; // the lizard's walking speed (src/player.js)
@@ -45,14 +45,14 @@ test('the sleeping giant is a lump to walk round, not through', () => {
   assert.ok(Math.hypot(p.pos.x, p.pos.z) >= PAPA.BODY_R - 1e-6);
 });
 
-test('awake, he bellows and calls two babies for the first round', () => {
+test('awake, he bellows and calls ten babies for the first round', () => {
   const { papa, family } = setup();
   const p = lizard(0, -20);
   papa.emerge();
   const seen = run(papa, p, () => papa.state === 'stomp');
-  assert.deepEqual(family.sent, [2]);
+  assert.deepEqual(family.sent, [10]);
   assert.equal(seen.filter((e) => e.callNow).length, 1);
-  assert.equal(seen.find((e) => e.callNow).callNow, 2);
+  assert.equal(seen.find((e) => e.callNow).callNow, 10);
 });
 
 test('he only lies down once every baby is home', () => {
@@ -60,7 +60,7 @@ test('he only lies down once every baby is home', () => {
   const p = lizard(0, -25);
   wake(papa, p);
   run(papa, p, () => false, 4);
-  assert.notEqual(papa.state, 'fluster'); // two babies still out
+  assert.notEqual(papa.state, 'fluster'); // ten babies still out
   family.left = 1;
   run(papa, p, () => false, 2);
   assert.notEqual(papa.state, 'fluster');
@@ -80,7 +80,7 @@ test('he cannot be landed on while he is on his feet: the lizard bounces off', (
   assert.equal(papa.health, PAPA.HEALTH);
 });
 
-test('landing on his back while he is flustered wins the round, and the next family is bigger', () => {
+test('landing on his back while he is flustered wins the round, and he calls the family out again', () => {
   const { papa, family } = setup();
   const p = lizard(0, -25);
   wake(papa, p);
@@ -93,7 +93,7 @@ test('landing on his back while he is flustered wins the round, and the next fam
   assert.equal(papa.state, 'recover');
   p.pos.set(0, 0, -25); p.velY = 0; p.onGround = true;
   run(papa, p, () => papa.state === 'stomp', 6);
-  assert.deepEqual(family.sent, [2, 3]);
+  assert.deepEqual(family.sent, [10, 10]);
 });
 
 test('if nobody lands on him he gets up and calls the same family again', () => {
@@ -104,10 +104,10 @@ test('if nobody lands on him he gets up and calls the same family again', () => 
   run(papa, p, () => papa.state === 'fluster', 5);
   run(papa, p, () => papa.state === 'stomp', PAPA.FLUSTER + PAPA.CALL + 2);
   assert.equal(papa.health, PAPA.HEALTH);
-  assert.deepEqual(family.sent, [2, 2]);
+  assert.deepEqual(family.sent, [10, 10]);
 });
 
-test('five landings beat him: families of 2, 3, 3, 4 and 4', () => {
+test('twelve landings beat him (twice an ordinary boss), ten babies every round', () => {
   const { papa, family } = setup();
   const p = lizard(0, -25);
   wake(papa, p);
@@ -124,8 +124,8 @@ test('five landings beat him: families of 2, 3, 3, 4 and 4', () => {
   }
   assert.ok(last.defeated);
   assert.equal(papa.state, 'defeated');
-  assert.deepEqual(family.sent, PAPA.WAVES);
-  assert.deepEqual(PAPA.WAVES, [2, 3, 3, 4, 4]);
+  assert.equal(PAPA.HEALTH, 12);
+  assert.deepEqual(family.sent, Array(12).fill(10));
   // beaten, he is harmless
   p.pos.set(papa.pos.x + 1, 0, papa.pos.z);
   assert.equal(run(papa, p, () => false, 3).some((e) => e.caught), false);
@@ -215,10 +215,17 @@ test('eight standing stones too tall for him to reach, with room for him to walk
   }
 });
 
-test('four burrows at the edge, clear of the stones, the pebbles and the start', () => {
-  assert.equal(BURROWS.length, 4);
+test('five burrows at the edge, two babies in each, clear of the stones, the pebbles and the start', () => {
+  assert.equal(BURROWS.length, 5);
+  assert.equal(BABY_HOMES.length, 10);
+  for (const [x, z] of BABY_HOMES) {
+    for (const s of STONES) assert.ok(Math.hypot(x - s.x, z - s.z) > s.r + 1.5);
+    for (const p of PEBBLES) assert.ok(Math.hypot(x - p.x, z - p.z) > 4.5); // or the baby manager would drop that home
+    assert.ok(Math.hypot(x, z) < RADIUS - 2.5);
+  }
   assert.ok(BABIES.count >= Math.max(...PAPA.WAVES)); // enough babies for his biggest family
-  assert.deepEqual(BABIES.homes, BURROWS);
+  assert.deepEqual(BABIES.homes, BABY_HOMES);
+  assert.equal(BABIES.count, 10);
   for (const [x, z] of BURROWS) {
     assert.ok(Math.hypot(x, z) < RADIUS - 3 && Math.hypot(x, z) > 26);
     for (const s of STONES) assert.ok(Math.hypot(x - s.x, z - s.z) > s.r + 3);
@@ -233,9 +240,9 @@ test('his babies wait to be called, can be beaten and scared, and are slower tha
   assert.ok(BABIES.chaseSpeed < WALK * 0.7);
 });
 
-test('the level: Papa Croc, five rounds, an ending, and his own intro', () => {
+test('the level: Papa Croc, twelve rounds, an ending, and his own intro', () => {
   assert.equal(BOSS.kind, 'papa');
-  assert.equal(BOSS.health, 5);
+  assert.equal(BOSS.health, 12);
   assert.equal(BOSS.text.name, 'Papa Croc');
   assert.equal(BOSS.text.winTitle, 'The End');
   assert.match(BOSS.text.winMsg, /Thank you for playing/);

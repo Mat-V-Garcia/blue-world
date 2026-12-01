@@ -37,17 +37,18 @@ battle: the babies from the blue hills, their enormous dad, and an ending for th
 
 "The Hollow": a round, flat, blue-grass hollow about 34 across each way from the middle,
 with far blue hills round the edge. A ring of eight tall standing stones (climbable, safe
-to sit on, but nothing is gained up there). Four burrows at the edge, where the babies
+to sit on, but nothing is gained up there). Five burrows at the edge, two babies in each, where the babies
 live. Papa Croc is asleep in the middle from the start, in plain sight (crocodile lizards
 are famous sleepers). Ten easy pebbles lie around him; the tenth wakes him.
 
 ## The fight
 
-He has 5 "rounds" on his bar. Each round:
+He has 12 "rounds" on his bar: twice the other bosses' six (Mathew, 2026-11-30; it was 5
+with families of 2, 3, 3, 4, 4 in the first build). Each round:
 
 | Step | What happens | The tell | What the lizard does |
 |------|--------------|----------|----------------------|
-| Call | He lifts his head and bellows. Babies pop out of the burrows: 2, 3, 3, 4, 4 | The bellow, about 1 s | Get ready |
+| Call | He lifts his head and bellows. Ten babies pop out of the burrows, every round (Mathew's call) | The bellow, about 1 s | Get ready |
 | Family time | The babies chase and nip (as on the blue hills). He stomps slowly after the lizard | — | Send every baby home: jump on it, bite it (F), or scare it with push-ups (E). A dropped tail (Q) keeps the babies busy for a few seconds |
 | Snap | Up close he rears his head back, then snaps forward | Head back, about 0.7 s | Back away or get round his side |
 | Fluster | The moment the last baby is home he stops, looks about for them and lies flat, about 3.5 s | "Where did they go?" | **Jump on his back: one round won** |
@@ -60,7 +61,7 @@ Rules that hold throughout:
 - If the fluster runs out before the lizard lands on him, he gets up and calls the same
   number of babies again. Nothing is lost but time.
 - Landing on his back while he is on his feet bounces the lizard off with a hint.
-- From half way (rounds 4 and 5) he walks a little faster and snaps a little sooner.
+- From half way (round 7 on) he walks a little faster and snaps a little sooner.
 - He does not fall for the tail (the babies do). Push-ups do not scare him.
 - Up on a standing stone the babies cannot reach and he waits below: safe, no progress.
 - Babies are slower than the lizard's walk, as everywhere.
