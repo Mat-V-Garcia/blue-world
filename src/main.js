@@ -21,6 +21,8 @@ import { loadMamaCatModel } from './mamaCatModel.js';
 import { createFalcon } from './falcon.js';
 import { createStorm, stormLevel } from './storm.js';
 import { createFlip, createRedSkin } from './flip.js';
+import { createPapaCroc } from './papaCroc.js';
+import { loadPapaCrocModel, bigBaby } from './papaCrocModel.js';
 import { INTRO, INTRO_LENGTH, introFor, introBlend, introLetsBossMove, introCamera } from './bossIntro.js';
 
 const TOTAL = 10;
@@ -214,7 +216,16 @@ async function init() {
         makeBoss = () => makeEnemy(0xf2a25a); bossCfg = { ...world.boss, scale: world.boss.scale / 2 };
       }
     }
-    const createFoe = { falcon: createFalcon, cat: createMamaCat }[world.boss.kind] ?? createBoss;
+    if (world.boss.kind === 'papa') {
+      try {
+        makeBoss = await loadPapaCrocModel();
+      } catch (err) {
+        console.warn('Papa Croc model failed to load, using a big baby', err);
+        makeBoss = bigBaby(makeEnemy);
+      }
+      bossCfg = { ...world.boss, family: tarantulas }; // his babies: he calls them out and counts them home
+    }
+    const createFoe = { falcon: createFalcon, cat: createMamaCat, papa: createPapaCroc }[world.boss.kind] ?? createBoss;
     boss = createFoe(scene, world.colliders, makeBoss, bossCfg);
     document.querySelector('#bossbar span').textContent = world.boss.text.name;
     storm = createStorm(scene, { sky: world.sky, fog: scene.fog, hemi, sun, lightning: world.boss.lightning });
@@ -391,6 +402,7 @@ function bringBossOut() {
   drawBoss();
   if (world.boss.kind === 'falcon') sfx.screech();
   else if (world.boss.kind === 'cat') sfx.meow();
+  else if (world.boss.kind === 'papa') sfx.grunt();
   else { dust.puff(boss.pos, 40, 3.5); sfx.thunder(); sfx.hiss(); }
 }
 // Turn the normal camera so the boss is ahead of the lizard when the fight starts.
@@ -509,8 +521,10 @@ function bossFrame(dt, playing) {
   if (ev.stuckNow) {
     sfx.stuck();
     if (ev.bonked) { toast('Bonk!'); dust.puff(boss.pos, 8, 1.5); }
-    else if (!stuckTold) { stuckTold = true; toast(world.boss.text.stuck); }
+    else if (!stuckTold || world.boss.kind === 'papa') { stuckTold = true; toast(world.boss.text.stuck); } // Papa: every round, it is the signal
   }
+  if (ev.callNow) { sfx.bellow(); toast(world.boss.text.call); }
+  if (ev.windupNow === 'snap') sfx.grunt();
   if (ev.windupNow === 'lunge') sfx.hiss();
   if (ev.windupNow && world.boss.kind === 'cat') sfx.meow(); // paw up, crouching to pounce, or reaching under the table
   if (ev.windupNow === 'dive') sfx.screech();
@@ -526,16 +540,25 @@ function bossFrame(dt, playing) {
     if (!world.boss.sleeps) storm.set(0); // the sky clears (the cat sleeps on under its sunset)
     toast('You did it!');
     dust.puff(boss.pos, 30, 3);
+    // Papa Croc: his babies all come out to do push-ups with him, between him and the lizard
+    if (world.boss.party) tarantulas.party?.(boss.pos, 7, Math.atan2(player.pos.x - boss.pos.x, player.pos.z - boss.pos.z));
     setTimeout(() => sfx.win(), 1500);
     setTimeout(() => {
       document.exitPointerLock?.();
       $('win-title').textContent = world.boss.text.winTitle;
       const next = LEVELS[LEVEL_ID]; // the level after the boss, if there is one
       if (next) unlockLevel(next.id);
-      $('win-msg').textContent = next ? `${world.boss.text.winMsg} ${levelLabel(next)} · ${next.name} is unlocked!` : `${world.boss.text.winMsg} Blue World is safe again. Do a victory push-up!`;
+      // the last boss of all: its win message is the ending of the whole game
+      $('win-msg').textContent = next ? `${world.boss.text.winMsg} ${levelLabel(next)} · ${next.name} is unlocked!` : world.boss.party ? world.boss.text.winMsg : `${world.boss.text.winMsg} Blue World is safe again. Do a victory push-up!`;
       $('next').classList.toggle('hidden', !next);
+      $('win').classList.toggle('ending', !next && !!world.boss.party);
       $('win').classList.remove('hidden');
-    }, 3000);
+    }, world.boss.party ? 6000 : 3000); // time to watch the push-ups
+  }
+  if (state === 'win' && world.boss.party) {
+    // the ending: the camera swings round behind the lizard so Papa and his babies are in view
+    const want = Math.atan2(player.pos.x - boss.pos.x, player.pos.z - boss.pos.z);
+    camYaw += Math.atan2(Math.sin(want - camYaw), Math.cos(want - camYaw)) * Math.min(1, dt * 3);
   }
   for (let i = splats.length - 1; i >= 0; i--) {
     const s = splats[i];

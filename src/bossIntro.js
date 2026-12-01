@@ -31,6 +31,10 @@ export const INTROS = {
     invertedLine: 'Twice as playful: she pounces twice',
     dist: 13, height: 1.5, lookUp: 2.2,
   },
+  papa: { // he wakes up where he lies, so the camera only has to find him
+    line: 'He only wants his babies safe',
+    dist: 14, height: 1.8, lookUp: 1.6,
+  },
 };
 export const introFor = (kind) => INTROS[kind] ?? INTROS.tarantula;
 

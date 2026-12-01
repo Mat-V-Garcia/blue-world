@@ -74,7 +74,7 @@ export const CROCS = {
 
 // ---------- Building it ----------
 // A grey, evenly bright copy of a picture, so the level can paint it any blue it likes.
-function greyed(tex, repeat, soft = 1) {
+export function greyed(tex, repeat, soft = 1) {
   if (!tex?.image) return null;
   const cv = document.createElement('canvas');
   cv.width = cv.height = 512;
@@ -107,7 +107,7 @@ function greyed(tex, repeat, soft = 1) {
 
 const DEEP = 0x2a5fc0, MID = 0x4f8fe0, PALE = 0x9fd0ff; // valley, slope, hilltop
 
-function buildTerrain(grass) {
+export function buildTerrain(grass, height = terrainHeight) {
   const size = 260, seg = 220;
   const geo = new THREE.PlaneGeometry(size, size, seg, seg);
   geo.rotateX(-Math.PI / 2);
@@ -115,7 +115,7 @@ function buildTerrain(grass) {
   const colors = new Float32Array(pos.count * 3);
   const deep = new THREE.Color(DEEP), mid = new THREE.Color(MID), pale = new THREE.Color(PALE), c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), z = pos.getZ(i), y = terrainHeight(x, z);
+    const x = pos.getX(i), z = pos.getZ(i), y = height(x, z);
     pos.setY(i, y);
     // deep blue in the dips, brighter up the slopes, pale and airy on the tops
     const t = Math.min(1, Math.max(0, (y + 0.8) / 11));

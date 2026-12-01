@@ -88,8 +88,8 @@ const INVERTED = REGULAR.map((l, i) => ({
 }));
 
 // The finale: what comes after the Inverted Mama Cat. Blue World is the last pebble level,
-// back in its right colours. The final boss will be added after it (as a boss level here);
-// until then `outro` is what the win screen says.
+// back in its right colours, and Papa Croc, the final boss, is the last level of the game.
+// (`outro` is what Blue World's win screen would say if nothing came after it.)
 const FINALE = [
   {
     id: 13,
@@ -104,6 +104,19 @@ const FINALE = [
     helpTouch: 'Left thumb: move (push far to run) · Right thumb: drag to look · Jump on the baby crocodile lizards or tap Bite · 💪 scares them · Tail distracts them',
     load: () => import('./blueHills.js'),
   },
+  {
+    id: 14,
+    finale: true,
+    boss: true,
+    icon: '🦎',
+    name: 'Papa Croc',
+    intro: "In a quiet hollow in the blue hills, the baby crocodile lizards' enormous dad is fast asleep, with ten golden pebbles scattered all round him. He is not mean, but he is very big, and the last pebble will wake him. Then the whole family comes out to play!",
+    title: '/assets/title-papa.jpg',
+    hint: 'Collect the 10 pebbles to wake Papa Croc · Send his babies home: jump on them, bite (F) or push-ups (E) · Then jump on his back while he looks for them',
+    help: 'Collect all ten pebbles and Papa Croc wakes up · He calls his babies: send every one home by jumping on it, biting it (F) or scaring it with push-ups (E) · Keep away from his jaws · When the last baby is home he lies down to look for them: jump on his back · Q drops your tail to keep the babies busy',
+    helpTouch: 'Collect all ten pebbles and Papa Croc wakes up · He calls his babies: Jump on them, tap Bite, or 💪 to scare them home · Keep away from his jaws · When the last baby is home he lies down: Jump onto his back · Tail keeps the babies busy',
+    load: () => import('./papaCroc.js'),
+  },
 ];
 
 export const LEVELS = [...REGULAR, ...INVERTED, ...FINALE];
@@ -114,7 +127,7 @@ export const INVERTED_FROM = INVERTED[0].id, FINALE_FROM = FINALE[0].id;
 // What a level is called on screen: the boss has no number, so the levels after it
 // keep counting past each boss (Level 1, Boss, Level 2, Boss, Level 3, Boss, and on
 // through the inverted levels: Level 4, Boss, Level 5, Boss, Level 6, Boss; then the
-// finale, Level 7).
+// finale, Level 7 and the final Boss).
 export function levelLabel(level) {
   if (level.boss) return 'Boss';
   return `Level ${LEVELS.filter((l) => !l.boss && l.id <= level.id).length}`;

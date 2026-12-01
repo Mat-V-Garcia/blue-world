@@ -84,6 +84,11 @@ export function createTarantulas(scene, colliders, pebbleSpots, makeSpider, cfg 
   // or the strip along the wall is a place they can never reach)
   const EDGE = cfg.edgeMargin ?? 2;
   const DEFEATABLE = cfg.defeatable ?? true, SCAREABLE = cfg.scareable ?? false;
+  // Waves (Papa Croc's babies): every enemy waits out of sight in its burrow (`away`) until
+  // send() calls it out. One that is beaten or scared home stays there: none come back by
+  // themselves. GIVE_UP: how far from home the lizard can be before a chaser turns back.
+  const WAVES = !!cfg.waves, GIVE_UP = cfg.giveUp ?? GIVE_UP_RANGE;
+  const hide = (s) => { s.away = true; s.alive = true; s.state = 'wander'; s.pause = 0; s.hold = 0; s.v.root.visible = false; s.v.root.scale.set(1, 1, 1); };
   const calm = (s) => s.state === 'scared' || s.state === 'tail';
   const clearOf = (x, z) => colliders.every((c) => footprint(c, x, z).dist > 1.2)
     && pebbleSpots.every((p) => Math.hypot(p.x - x, p.z - z) > 4);
@@ -96,8 +101,9 @@ export function createTarantulas(scene, colliders, pebbleSpots, makeSpider, cfg 
       v, home: new THREE.Vector2(hx, hz), pos: new THREE.Vector3(hx, terrainHeight(hx, hz), hz),
       yaw: Math.random() * Math.PI * 2, target: new THREE.Vector2(hx, hz), retarget: 0,
       state: 'wander', alive: true, deadT: 0, squash: 0, speed: 0, seed: i, pause: 0,
-      hold: 0, goal: new THREE.Vector2(),
+      hold: 0, goal: new THREE.Vector2(), away: false, grace: 0,
     };
+    if (WAVES) hide(s);
     return s;
   });
 
@@ -153,11 +159,21 @@ export function createTarantulas(scene, colliders, pebbleSpots, makeSpider, cfg 
     update(dt, player, canBeHurt) {
       let result = null, from = null;
       for (const s of spiders) {
+        if (s.away) continue;
+        if (s.state === 'party') { // the ending: out to bob along with Papa, harmless
+          s.partyT += dt;
+          s.v.root.position.set(s.pos.x, s.pos.y + Math.abs(Math.sin(s.partyT * 5)) * 0.18, s.pos.z);
+          s.v.root.rotation.y = s.yaw;
+          s.v.update(dt, 0, 'party');
+          continue;
+        }
+        s.grace -= dt;
         if (!s.alive) {
           s.deadT += dt;
           s.squash = Math.min(1, s.squash + dt * 4);
           s.v.root.scale.set(1 + s.squash * 0.4, Math.max(0.05, 1 - s.squash * 0.9), 1 + s.squash * 0.4);
           if (s.deadT > 0.6) s.v.root.visible = false;
+          if (WAVES) { if (s.deadT > 0.6) hide(s); continue; }
           const far = Math.hypot(player.pos.x - s.home.x, player.pos.z - s.home.y) > 18;
           if (s.deadT > RESPAWN_TIME && far) {
             s.alive = true; s.v.root.visible = true; s.v.root.scale.set(1, 1, 1);
@@ -176,11 +192,11 @@ export function createTarantulas(scene, colliders, pebbleSpots, makeSpider, cfg 
           if (s.hold <= 0) s.state = 'wander';
         } else {
           if (s.state !== 'chase' && toP < NOTICE && playerLow) s.state = 'chase';
-          if (s.state === 'chase' && (fromHome > GIVE_UP_RANGE || !playerLow)) s.state = 'return';
+          if (s.state === 'chase' && (fromHome > GIVE_UP || !playerLow)) s.state = 'return';
         }
 
         if (s.state === 'scared') {
-          if (moveTo(s, s.home.x, s.home.y, CHASE * 1.6, dt) < 0.5) s.speed = 0;
+          if (moveTo(s, s.home.x, s.home.y, CHASE * 1.6, dt) < 0.5) { s.speed = 0; if (WAVES) { poof(s.pos); hide(s); continue; } }
         } else if (s.state === 'tail') {
           // go and bat at the dropped tail, stopping at touching distance
           if (Math.hypot(s.goal.x - s.pos.x, s.goal.y - s.pos.z) > R + 0.3) moveTo(s, s.goal.x, s.goal.y, CHASE, dt);
@@ -215,7 +231,7 @@ export function createTarantulas(scene, colliders, pebbleSpots, makeSpider, cfg 
           if (player.velY < -1.5 && above > H * 0.45) {
             if (DEFEATABLE) { defeat(s); result = 'stomp'; }
             else result = 'bounce'; // landed on it: boing, no harm done
-          } else if (canBeHurt && !result && !calm(s)) {
+          } else if (canBeHurt && !result && !calm(s) && s.grace <= 0) {
             result = 'hurt'; from = s.pos.clone();
             s.pause = 1.6;
           }
@@ -241,7 +257,7 @@ export function createTarantulas(scene, colliders, pebbleSpots, makeSpider, cfg 
       const fx = Math.sin(yaw), fz = Math.cos(yaw);
       let defeated = 0, shrugged = 0;
       for (const s of spiders) {
-        if (!s.alive) continue;
+        if (!s.alive || s.away || s.state === 'party') continue;
         const dx = s.pos.x - pos.x, dz = s.pos.z - pos.z, d = Math.hypot(dx, dz);
         if (d < BITE_RANGE + R && Math.abs(s.pos.y - pos.y) < 0.8 && (dx * fx + dz * fz) / (d || 1) > 0.35) {
           if (DEFEATABLE) { defeat(s); defeated++; } else shrugged++;
@@ -255,7 +271,7 @@ export function createTarantulas(scene, colliders, pebbleSpots, makeSpider, cfg 
       if (!SCAREABLE) return 0;
       let n = 0;
       for (const s of spiders) {
-        if (!s.alive || Math.hypot(s.pos.x - pos.x, s.pos.z - pos.z) > range) continue;
+        if (!s.alive || s.away || s.state === 'party' || Math.hypot(s.pos.x - pos.x, s.pos.z - pos.z) > range) continue;
         s.state = 'scared'; s.hold = duration; s.pause = 0; n++;
       }
       return n;
@@ -264,13 +280,43 @@ export function createTarantulas(scene, colliders, pebbleSpots, makeSpider, cfg 
     distract(pos, range = 12, duration = 6) {
       let n = 0;
       for (const s of spiders) {
-        if (!s.alive || Math.hypot(s.pos.x - pos.x, s.pos.z - pos.z) > range) continue;
+        if (!s.alive || s.away || s.state === 'party' || Math.hypot(s.pos.x - pos.x, s.pos.z - pos.z) > range) continue;
         s.state = 'tail'; s.hold = duration; s.pause = 0; s.goal.set(pos.x, pos.z); n++;
       }
       return n;
     },
+    // Waves: call up to n babies out of their burrows, straight after the lizard. A baby
+    // can't nip for its first second out. Returns how many came.
+    send(n) {
+      let sent = 0;
+      for (const s of spiders) {
+        if (sent >= n) break;
+        if (!s.away) continue;
+        s.away = false; s.alive = true; s.state = 'chase'; s.pause = 0; s.hold = 0; s.grace = 1;
+        s.pos.set(s.home.x, terrainHeight(s.home.x, s.home.y), s.home.y);
+        s.v.root.visible = true; s.v.root.scale.set(1, 1, 1); s.v.root.position.copy(s.pos);
+        poof(s.pos);
+        sent++;
+      }
+      return sent;
+    },
+    // Waves: how many babies are still out and after the lizard (one running home scared is not).
+    out() { return spiders.filter((s) => !s.away && s.alive && s.state !== 'scared' && s.state !== 'party').length; },
+    // The ending: everyone comes out and stands in a half ring round `center`, on the side `towards` (an angle).
+    party(center, r = 5, towards = 0) {
+      spiders.forEach((s, i) => {
+        const a = towards + (i % 2 ? 1 : -1) * (0.3 + 0.3 * Math.floor(i / 2)); // either side of that way, so the lizard can see past them
+        const x = center.x + Math.sin(a) * r, z = center.z + Math.cos(a) * r;
+        s.away = false; s.alive = true; s.state = 'party'; s.partyT = i * 0.4;
+        s.pos.set(x, terrainHeight(x, z), z);
+        s.yaw = Math.atan2(center.x + Math.sin(towards) * (r + 1.5) - x, center.z + Math.cos(towards) * (r + 1.5) - z); // looking at the lizard
+        s.v.root.visible = true; s.v.root.scale.set(1, 1, 1);
+        poof(s.pos);
+      });
+    },
     reset() {
       for (const s of spiders) {
+        if (WAVES) { hide(s); continue; }
         s.alive = true; s.v.root.visible = true; s.v.root.scale.set(1, 1, 1);
         s.pos.set(s.home.x, terrainHeight(s.home.x, s.home.y), s.home.y); s.state = 'wander'; s.pause = 0; s.hold = 0;
       }

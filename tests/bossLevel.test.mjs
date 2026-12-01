@@ -17,9 +17,12 @@ test('boulders are low cover, clear of the middle and of the start', () => {
     assert.ok(Math.hypot(b.x, b.z + 32) >= 8);
   }
 });
-test('every level is followed by its boss: tarantula, falcon, mama cat, then the same again inverted; Blue World comes last', () => {
-  assert.equal(LEVELS.length, 13);
-  assert.deepEqual(LEVELS.map((l) => !!l.boss), [false, true, false, true, false, true, false, true, false, true, false, true, false]);
+test('every level is followed by its boss: tarantula, falcon, mama cat, then the same again inverted; Blue World and Papa Croc come last', () => {
+  assert.equal(LEVELS.length, 14);
+  assert.deepEqual(LEVELS.map((l) => !!l.boss), [false, true, false, true, false, true, false, true, false, true, false, true, false, true]);
+  const last = LEVELS.at(-1);
+  assert.equal(last.name, 'Papa Croc');
+  assert.ok(last.finale && !last.inverted); // in the Blue World row, in its right colours
   for (const l of LEVELS.filter((x) => x.boss)) assert.ok(l.icon);
 });
 

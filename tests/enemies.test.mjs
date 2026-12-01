@@ -109,3 +109,50 @@ test('a kitten can reach a lizard hugging the edge of a rectangular yard', () =>
   const r = run(m, lizard(-9.7, 0), 6);
   assert.equal(r.result, 'hurt');
 });
+
+// ---------- waves (Papa Croc's babies) ----------
+const WAVES = { waves: true, scareable: true, homes: [[20, 20], [-20, 20], [-20, -20]], count: 3, notice: 200, giveUp: 200, chaseSpeed: 3.4 };
+test('waves: babies wait out of sight until they are sent, and only as many as asked come', () => {
+  const m = make(WAVES);
+  const p = lizard(0, 0);
+  assert.equal(m.out(), 0);
+  assert.ok(m.spiders.every((s) => s.away && !s.v.root.visible));
+  assert.equal(run(m, p, 3).result, null); // nothing comes by itself
+  assert.equal(m.send(2), 2);
+  assert.equal(m.out(), 2);
+  assert.equal(m.spiders.filter((s) => s.v.root.visible).length, 2);
+  assert.equal(m.send(5), 1); // only one left in the burrows
+});
+test('waves: a sent baby runs straight at the lizard from right across the hollow, but cannot nip in its first second', () => {
+  const m = make(WAVES);
+  m.send(1);
+  const s = m.spiders[0];
+  assert.equal(m.update(1 / 60, lizard(s.pos.x, s.pos.z), true).result, null); // standing on its burrow as it pops out
+  const p = lizard(0, 0);
+  assert.equal(run(m, p, 20).result, 'hurt');
+});
+test('waves: a stomped baby stays home, and so does a scared one once it gets there', () => {
+  const m = make(WAVES);
+  m.send(2);
+  const [a, b] = m.spiders;
+  m.update(1 / 60, lizard(a.pos.x, a.pos.z, 0.3, -5), false);
+  assert.equal(m.out(), 1);
+  run(m, lizard(0, 0), 40, false); // long past the usual time to come back
+  assert.ok(a.away);
+  assert.equal(m.scare(b.pos), 1);
+  assert.equal(m.out(), 0); // running home counts as gone
+  run(m, lizard(0, 0), 20, false);
+  assert.ok(b.away && !b.v.root.visible);
+});
+test('waves: reset sends everyone back to their burrows; the party brings them all out, harmless', () => {
+  const m = make(WAVES);
+  m.send(3);
+  m.reset();
+  assert.equal(m.out(), 0);
+  assert.ok(m.spiders.every((s) => s.away));
+  m.party({ x: 0, z: 0 }, 5);
+  assert.ok(m.spiders.every((s) => s.v.root.visible && Math.abs(Math.hypot(s.pos.x, s.pos.z) - 5) < 0.01));
+  assert.equal(m.out(), 0);
+  assert.equal(run(m, lizard(m.spiders[0].pos.x, m.spiders[0].pos.z), 2).result, null);
+  assert.deepEqual(m.bite(m.spiders[0].pos, 0), { defeated: 0, shrugged: 0 });
+});
