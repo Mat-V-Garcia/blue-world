@@ -85,6 +85,13 @@ const TUNES = {
     bpm: 132, root: 64, chords: [0, 0, 3, 4, 0, 0, 5, 4],
     lead: '0 . 2 . 4 . 2 . | 0 2 4 7 . 4 . . | 3 . 5 . 7 . 5 . | 4 6 8 6 4 . 3 . | 7 . 9 . 11 . 9 . | 7 9 11 14 . 11 . . | 12 . 9 . 7 . 5 . | 4 . 6 . 8 6 4 1',
   },
+  // Before the boss: something is coming. Slow and bare, a heartbeat in the bass under a few
+  // long notes. It fills in as the pebbles are found (see music.build): first a ticking,
+  // then the arpeggio, then a drum, and all the while it gets quicker.
+  wait: {
+    bpm: 96, root: 57, suspense: true, leading: [3], chords: [0, 0, 5, 4],
+    lead: '4 - - - . . 3 - | 4 - - - . . 5 - | 7 - - - . . 5 - | 6 - - - - - . .',
+  },
   // Papa Gator, the final boss: twice as long as the others, at a gallop. A driving first
   // half that climbs, then a soaring second half with a second voice singing a third below.
   // `leading`: the bars on the fifth chord, where the scale's seventh note is raised (the
@@ -111,7 +118,7 @@ const hz = (root, step, raise = false) => { const d = ((step % 7) + 7) % 7; retu
 let playing = null; // { timer, bus }
 let hissBuf = null;
 export const music = {
-  // kind: a boss kind ('tarantula', 'falcon', 'cat', 'papa'). Starting the tune already playing does nothing.
+  // kind: a boss kind ('tarantula', 'falcon', 'cat', 'papa'), or 'wait' for before the boss comes out. Starting the tune already playing does nothing.
   start(kind) {
     const tune = TUNES[kind] ?? TUNES.tarantula;
     if (playing?.tune === tune) return;
@@ -126,7 +133,7 @@ export const music = {
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
     const lead = new Map(parseLead(tune.lead).map((n) => [n[0], n]));
-    const me = { tune, bus, timer: 0, fast: 1 };
+    const me = { tune, bus, timer: 0, fast: 1, build: 0 };
     // one note: a plain wave that starts at once and is cut off, the way a sound chip does it
     const note = (type, freq, at, dur, gain, dropTo = 0) => {
       const o = a.createOscillator(), g = a.createGain();
@@ -156,6 +163,17 @@ export const music = {
       while (next < a.currentTime + 0.2) {
         const s16 = 60 / (tune.bpm * me.fast) / 4, s = step % loop, bar = s >> 4, inBar = s % 16, chord = tune.chords[bar];
         const up = tune.leading?.includes(bar);
+        if (tune.suspense) {
+          const b = me.build, q = 60 / (tune.bpm * (1 + 0.3 * b)) / 4;
+          const n = s % 2 === 0 && lead.get(s / 2);
+          if (n) note('square', hz(tune.root, n[1], up), next, n[2] * q * 2 * 0.95, 0.05);
+          if (inBar % 8 === 0 || inBar % 8 === 3) note('triangle', hz(tune.root - 24, chord), next, q * 2.2, 0.3); // the heartbeat
+          if (b >= 0.3 && s % 2 === 0) hit(next, 0.03, 0.03, 7000);
+          if (b >= 0.6) note('square', hz(tune.root - 12, chord + [0, 2, 4, 2][s % 4], up), next, q * 0.8, 0.022);
+          if (b >= 0.9 && inBar % 4 === 0) hit(next, 0.1, 0.07, 1500);
+          next += q; step++;
+          continue;
+        }
         if (s % 2 === 0) {
           const n = lead.get(s / 2);
           if (n) {
@@ -182,6 +200,8 @@ export const music = {
     tick();
     playing = me;
   },
+  // how far along the wait is, 0 to 1 (the share of the pebbles found): the waiting tune fills in and quickens
+  build(v) { if (playing) playing.build = Math.max(0, Math.min(1, v)); },
   // the boss is down to half: the tune speeds up a little
   hurry(on) { if (playing) playing.fast = on ? 1.1 : 1; },
   stop() {

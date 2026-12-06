@@ -313,6 +313,7 @@ function getHurt(from, held = false) {
     setTimeout(() => {
       if (boss) {
         reset();
+        waitMusic();
         invuln = 2.5;
         $('flash').classList.remove('show');
         return;
@@ -330,6 +331,13 @@ function getHurt(from, held = false) {
   }
 }
 
+// On a boss level, until the boss comes out: the waiting tune, fuller the more pebbles are found.
+function waitMusic() {
+  if (!boss || boss.state !== 'hidden') return;
+  music.start('wait');
+  music.build(collected / TOTAL);
+}
+
 function start() {
   sfx.unlock();
   $('title').classList.add('hidden');
@@ -337,6 +345,7 @@ function start() {
   $('hud').classList.remove('hidden');
   $('hint').style.opacity = 1;
   state = 'play';
+  waitMusic();
   camYaw = player.yaw + Math.PI; // start right behind the lizard (title screen orbits)
   moveBasisYaw = camYaw;
   lockPointer();
@@ -735,6 +744,7 @@ function frame(dt) {
     c.classList.add('bump');
     setTimeout(() => c.classList.remove('bump'), 150);
     sfx.pickup(collected);
+    music.build(collected / TOTAL);
     toast(collected === TOTAL ? (boss ? world.boss.text.wake : 'All the pebbles!') : `+1 · ${got.hint}`);
     if (collected === TOTAL && boss) {
       // boss level: the last pebble brings the boss out, with its intro
