@@ -62,7 +62,7 @@ export const BABIES = {
 
 export const BOSS = {
   kind: 'papa', ...PAPA_START, yaw: Math.PI, // asleep facing the lizard's way in
-  health: 10,            // ten landings, like every boss
+  health: 20,            // twice the other bosses' ten
   scale: 11,             // nose to tail tip, in lizard-world units (the lizard is 1.6)
   lightning: false,      // no storm: the sky only warms as the rounds go by, and clears at the end
   party: true,           // beaten = push-ups all round, then the ending

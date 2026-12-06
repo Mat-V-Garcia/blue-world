@@ -10,11 +10,11 @@ import { terrainHeight, footprint, clampToWorld } from './world.js';
 // A lizard his snap catches is not just bumped: he picks it up in his mouth and holds it,
 // and it loses a heart every HOLD_EVERY seconds until it bites him (papa.struggle()): then
 // he drops it and stands there a moment, surprised.
-// Ten landings and he does push-ups back at the lizard, which is lizard for "well
+// Twenty landings (twice an ordinary boss's ten) and he does push-ups back at the lizard, which is lizard for "well
 // played". Nobody is hurt. Like the other bosses he is never a solid collider: main.js
 // acts on the events update() reports.
 export const PAPA = {
-  HEALTH: 10,                        // ten landings, like every boss
+  HEALTH: 20,                        // twice the other bosses' ten: Mathew's call
   WAVES: [10],                       // babies called in each round (the last number repeats): ten every time, Mathew's call
   WALK: 2.6,                         // far slower than the lizard's walk (5.5)
   CROSS_BELOW: 0.5, CROSS_WALK: 3.1, CROSS_WINDUP: 0.6, // from half way: a little quicker
