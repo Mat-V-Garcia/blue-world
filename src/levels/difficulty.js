@@ -53,7 +53,7 @@ export const DIFFICULTIES = {
         WAVES: 0.6, // six babies a round instead of ten
       },
     },
-    hearts: { safe: 1.5, bugLife: 2, bugStay: 8 },
+    hearts: { safe: 1.5, bugLife: 2, bugStay: 10 },
   },
   normal: { label: 'Normal', note: 'The game as it was made' },
   hard: { label: 'Hard', note: 'Coming soon', soon: true },

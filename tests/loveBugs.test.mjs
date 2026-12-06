@@ -93,11 +93,11 @@ test('a love bug is gone after five seconds, and no life comes from it', () => {
   const c = hitForLove(bugs, { x: 0, y: 0, z: 0 });
   stepLoveBugs(bugs, 5.1, { x: 0, y: 0, z: 0 }, 10, 10);
   assert.ok(!c.on);
-  // Beginner's stay longer
+  // Beginner's stay for ten seconds
   const d = hitForLove(bugs, { x: 0, y: 0, z: 0 });
-  stepLoveBugs(bugs, 7.5, { x: 9, y: 0, z: 0 }, 5, 10, 8);
+  stepLoveBugs(bugs, 9.5, { x: 9, y: 0, z: 0 }, 5, 10, 10);
   assert.ok(d.on);
-  assert.equal(stepLoveBugs(bugs, 0.1, { x: 0, y: 0, z: 0 }, 5, 10, 8).got, d);
+  assert.equal(stepLoveBugs(bugs, 0.1, { x: 0, y: 0, z: 0 }, 5, 10, 10).got, d);
 });
 
 test('only one love bug is collected at a time', () => {
@@ -130,11 +130,11 @@ test('how often and how much: Normal is the baseline, Beginner bugs give more, i
   const normal = heartsAt('normal'), beginner = heartsAt('beginner');
   assert.deepEqual(loveRules(), { life: 1, stay: 5, every: 1, max: 3 });
   assert.deepEqual(loveRules({ ease: normal }), { life: 1, stay: 5, every: 1, max: 3 });
-  assert.deepEqual(loveRules({ ease: beginner }), { life: 2, stay: 8, every: 1, max: 3 });
+  assert.deepEqual(loveRules({ ease: beginner }), { life: 2, stay: 10, every: 1, max: 3 });
   assert.deepEqual(LOVE_BUGS, { every: 2 });
   assert.deepEqual(loveRules({ inverted: LOVE_BUGS, ease: normal }), { life: 1, stay: 5, every: 2, max: 3 });
   // inverted on Beginner sits in between
-  assert.deepEqual(loveRules({ inverted: LOVE_BUGS, ease: beginner }), { life: 2, stay: 8, every: 2, max: 3 });
+  assert.deepEqual(loveRules({ inverted: LOVE_BUGS, ease: beginner }), { life: 2, stay: 10, every: 2, max: 3 });
   // every hit on a regular level brings a bug; on an inverted one, every second hit
   const a = loveBugState(), b = loveBugState();
   assert.deepEqual([1, 2, 3, 4].map(() => !!hitForLove(a, { x: 0, y: 0, z: 0 }, 1)), [true, true, true, true]);

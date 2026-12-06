@@ -108,7 +108,7 @@ test('Beginner: every boss takes fewer landings, warns for longer and stays down
 });
 
 test('Beginner: the lizard is safe for longer after a hit and its love bugs give more life and stay longer', () => {
-  assert.deepEqual(heartsAt('beginner'), { safe: 1.5, bugLife: 2, bugStay: 8 });
+  assert.deepEqual(heartsAt('beginner'), { safe: 1.5, bugLife: 2, bugStay: 10 });
 });
 
 test('inverted on Beginner sits in between: harder than regular Beginner, easier than inverted Normal', () => {
