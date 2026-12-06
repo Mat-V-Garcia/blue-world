@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { toon } from './materials.js';
+import { hingeJaw } from './jaw.js';
 
 // Baby alligator lizards for the blue hills. They face +Z and are about 1.6 long: about
 // the hero's size, low to the ground, brown with dark bands on top and pale cream underneath.
@@ -93,6 +94,9 @@ export function createSimpleGator() {
 
 // ---------- Magnific 3D baby alligator lizard (Tripo P1, rigged) ----------
 const LENGTH = 1.6; // nose to tail tip, in game units
+// The model's open lower jaw is wider and longer than its snout. Shut, it is squeezed to
+// fit under it: [across, up, along], as a share of its open size.
+const SQUEEZE = [0.72, 1, 0.86];
 const Y = new THREE.Vector3(0, 1, 0);
 
 export async function loadGatorModel(url = '/assets/gatorlizard.glb') {
@@ -112,6 +116,7 @@ export async function loadGatorModel(url = '/assets/gatorlizard.glb') {
   // the model's own forward (nose) and right-hand directions: bones are turned about these
   const F = alongX ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
   const S = new THREE.Vector3().crossVectors(F, Y);
+  const hinge = hingeJaw(source, { F, bones: GATOR_RIG.jaw, parent: GATOR_RIG.skull }); // a jaw that hinges at the back, and how far it turns to shut
 
   return function makeGator() {
     const model = cloneSkinned(source);
@@ -149,9 +154,10 @@ export async function loadGatorModel(url = '/assets/gatorlizard.glb') {
     const legs = RIG.legs.map(([name, side, pair]) => ({ b: bones[name], side, pair })).filter((l) => l.b);
     const tail = RIG.tail.map((n) => bones[n]).filter(Boolean);
     const head = bones[RIG.head];
-    [...legs.map((l) => l.b), ...tail, head].forEach(prep);
+    const jaw = hinge ? bones[hinge.name] : null;
+    [...legs.map((l) => l.b), ...tail, head, jaw].forEach(prep);
 
-    let phase = Math.random() * 10, idle = Math.random() * 10, fright = 0, nibble = 0;
+    let phase = Math.random() * 10, idle = Math.random() * 10, fright = 0, nibble = 0, open = 0, nip = 0;
     return {
       root,
       update(dt, speed, state) {
@@ -170,6 +176,17 @@ export async function loadGatorModel(url = '/assets/gatorlizard.glb') {
         tail.forEach((b, i) => pose(b, [[Y, Math.sin(idle * 3 + phase - i * 0.7) * (0.1 + 0.1 * g)], [S, i === 0 ? -fright * 0.4 : 0]]));
         // head looks about when idle, dips to nibble a dropped tail
         pose(head, [[Y, g < 0.05 && !nibble ? Math.sin(idle * 0.7) * 0.3 : 0], [S, -nibble * (0.35 + Math.sin(idle * 12) * 0.12)]]);
+        // the mouth: wide open when frightened (an alligator lizard's threat), a quick
+        // chomp or two when it nips, little bites at a dropped tail
+        nip = state === 'nip' ? nip + dt : 0;
+        const wantOpen = state === 'scared' ? 0.9 : state === 'nip' ? Math.max(0, Math.sin(nip * Math.PI * 2 / 0.3)) * 0.8
+          : nibble > 0.5 ? Math.max(0, Math.sin(idle * 12)) * 0.5 : 0;
+        open += (wantOpen - open) * Math.min(1, dt * (state === 'nip' ? 30 : 10));
+        if (jaw) {
+          const shut = 1 - open, q = SQUEEZE;
+          pose(jaw, [[S, shut * hinge.shut]]);
+          jaw.scale.set(1 - shut * (1 - q[0]), 1 - shut * (1 - q[1]), 1 - shut * (1 - q[2]));
+        }
         // the waddle: a little sway and bob
         turn.rotation.y = (alongX ? -Math.PI / 2 : 0) + Math.sin(phase) * 0.1 * g;
         turn.position.y = baseY + Math.abs(Math.sin(phase)) * 0.02 * g;
@@ -179,15 +196,19 @@ export async function loadGatorModel(url = '/assets/gatorlizard.glb') {
 }
 
 // Which bones are which in gatorlizard.glb (three.js drops the "::" from Tripo's names).
-// The model faces +Z with Y up, 1 unit long. Tripo gave it a full four-legged skeleton:
-// front legs tripo0_*, hind legs tripo1_*, a long tail chain and a head chain. The front
-// legs hang off tripoHead_1, so the head is turned from tripoHead_2 on.
+// The model faces +Z with Y up, 1 unit long, and was made with its mouth open. Tripo's
+// names for this one are muddled: the front legs are bone_12 (left) and bone_18 (right),
+// the hind legs tripo0_Left_Limb_0 and tripo1_Right_Limb_0, and the tail starts with
+// three bones called tripo1_Left_Limb_*. The front legs hang off tripoHead_1, so the head
+// is turned from tripoHead_2 on. tripoHead_4 and _5 carry the lower jaw, off tripoHead_3.
 // legs: [bone, side (+1 is his right: mirrors the swing), gait offset]
 export const GATOR_RIG = {
   legs: [
-    ['tripo0_Left_Limb_0', -1, 0], ['tripo0_Right_Limb_0', 1, Math.PI],
-    ['tripo1_Left_Limb_0', -1, Math.PI], ['tripo1_Right_Limb_0', 1, 0],
+    ['bone_12', -1, 0], ['bone_18', 1, Math.PI],
+    ['tripo0_Left_Limb_0', -1, Math.PI], ['tripo1_Right_Limb_0', 1, 0],
   ],
-  tail: ['tripoTail_0', 'tripoTail_1', 'tripoTail_2', 'tripoTail_3', 'tripoTail_4', 'tripoTail_5', 'tripoTail_6', 'bone_27'],
+  tail: ['tripo1_Left_Limb_0', 'tripo1_Left_Limb_1', 'tripo1_Left_Limb_2', 'tripoTail_0', 'tripoTail_1', 'tripoTail_2', 'tripoTail_3', 'tripoTail_4', 'tripoTail_5'],
   head: 'tripoHead_2',
+  skull: 'tripoHead_3',
+  jaw: ['tripoHead_4', 'tripoHead_5'],
 };

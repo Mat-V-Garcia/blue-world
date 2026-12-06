@@ -148,6 +148,53 @@ test('his snap is warned of, catches a lizard that stays in front, and misses on
   }
 });
 
+test('after a snap his next attack is a tail sweep: warned of, right round him, and a jump clears it', () => {
+  // the lizard stands beside him, out of his jaws' way; `jump`: it is in the air as the tail comes round
+  for (const jump of [false, true]) {
+    const { papa } = setup();
+    const p = lizard(0, -25);
+    wake(papa, p);
+    p.pos.set(papa.pos.x, 0, papa.pos.z - 4);
+    run(papa, p, () => papa.state === 'snapWind', 4, false);
+    run(papa, p, () => papa.state === 'stomp', 3, false);        // the snap, not counted here
+    p.pos.set(papa.pos.x + 5, 0, papa.pos.z);                    // beside him, inside his tail's reach
+    const wind = run(papa, p, () => papa.state === 'sweepWind', 4, false);
+    assert.equal(wind.at(-1).windupNow, 'sweep');
+    assert.ok(PAPA.SWEEP_WINDUP >= 0.7 && PAPA.CROSS_SWEEP_WINDUP >= 0.6); // long enough to see on a phone
+    run(papa, p, () => papa.state === 'sweep', 2, false);
+    const yaw = papa.yaw;
+    if (jump) p.pos.y = PAPA.TAIL_HIGH + 0.2;
+    const seen = run(papa, p, () => papa.state === 'stomp', 3);
+    assert.equal(seen.some((e) => e.caught), !jump);
+    assert.ok(Math.abs(Math.abs(papa.yaw - yaw) - Math.PI * 2) < 0.01); // once right round, facing the same way again
+    // ...and the attack after that is a snap again
+    p.pos.set(papa.pos.x + Math.sin(papa.yaw) * 4, 0, papa.pos.z + Math.cos(papa.yaw) * 4);
+    const next = run(papa, p, () => papa.state === 'snapWind' || papa.state === 'sweepWind', 5, false);
+    assert.equal(next.at(-1).windupNow, 'snap');
+  }
+});
+
+test('the tail sweep can be dodged: a jump lasts longer than the tail takes to pass, and its tip can be outrun', () => {
+  const JUMP = 7.5, GRAVITY = 22; // the lizard's jump (src/player.js)
+  const t = (h) => Math.sqrt(JUMP * JUMP - 2 * GRAVITY * h) / GRAVITY * 2; // seconds spent above height h
+  assert.ok(JUMP * JUMP / (2 * GRAVITY) > PAPA.TAIL_HIGH + 0.4);            // the jump clears it easily
+  const pass = (2 * PAPA.TAIL_ARC) / (Math.PI * 2 / PAPA.SWEEP_TIME);       // how long the tail takes to cross the lizard
+  assert.ok(t(PAPA.TAIL_HIGH) > pass + 0.3);                                // a third of a second to spare on the timing
+  assert.ok(PAPA.TAIL_OUT > PAPA.SWEEP_RANGE && PAPA.TAIL_IN >= PAPA.BODY_R); // it reaches where it starts; his body is not his tail
+  // out of reach of the tip: never caught
+  const { papa } = setup();
+  const p = lizard(0, -25);
+  wake(papa, p);
+  p.pos.set(papa.pos.x, 0, papa.pos.z - 4);
+  run(papa, p, () => papa.state === 'stomp' && false, 0.1, false);
+  run(papa, p, () => papa.state === 'snapWind', 4, false);
+  run(papa, p, () => papa.state === 'stomp', 3, false);
+  p.pos.set(papa.pos.x + 5, 0, papa.pos.z);
+  run(papa, p, () => papa.state === 'sweep', 6, false);
+  p.pos.set(papa.pos.x + PAPA.TAIL_OUT + 0.5, 0, papa.pos.z);
+  assert.equal(run(papa, p, () => papa.state === 'stomp', 3).some((e) => e.caught), false);
+});
+
 test('walking into him costs a heart; up on a standing stone he cannot reach', () => {
   const { papa } = setup();
   const p = lizard(0, -25);

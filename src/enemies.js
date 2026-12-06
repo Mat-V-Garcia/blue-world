@@ -239,7 +239,7 @@ export function createTarantulas(scene, colliders, pebbleSpots, makeSpider, cfg 
 
         s.v.root.position.copy(s.pos);
         s.v.root.rotation.y = s.yaw;
-        s.v.update(dt, s.speed / 2.5, s.state);
+        s.v.update(dt, s.speed / 2.5, s.pause > 0.9 ? 'nip' : s.state); // 'nip': it has just bitten (models that chomp show it)
       }
       for (let i = poofs.length - 1; i >= 0; i--) {
         const p = poofs[i];

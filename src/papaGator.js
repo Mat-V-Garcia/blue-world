@@ -5,6 +5,8 @@ import { terrainHeight, footprint, clampToWorld } from './world.js';
 // fight, his family is. He bellows and babies come out of their burrows, while he stomps
 // slowly after the lizard and snaps at it up close. When every baby has been sent home he
 // stops, looks about for them and lies down flat: that is the moment to land on his back.
+// His attacks take turns: a snap of his jaws (back away, or get round his side), then a
+// sweep of his long tail right round him (jump over it), each after an open-mouthed warning.
 // Twelve landings (twice an ordinary boss's six) and he does push-ups back at the lizard, which is lizard for "well
 // played". Nobody is hurt. Like the other bosses he is never a solid collider: main.js
 // acts on the events update() reports.
@@ -15,6 +17,11 @@ export const PAPA = {
   CROSS_BELOW: 0.5, CROSS_WALK: 3.1, CROSS_WINDUP: 0.6, // from half way: a little quicker
   SNAP_RANGE: 4.6, SNAP_REACH: 5.4, SNAP_ARC: 0.8,  // starts a snap this close; his jaws reach this far, this wide (radians each side)
   SNAP_WINDUP: 0.75, SNAP_TIME: 0.25, SNAP_REST: 1.1, SNAP_TURN: 2.5, // SNAP_TURN: how fast he can follow a lizard running round him
+  // The tail sweep: he coils his tail, then spins right round once. His tail is a line from
+  // TAIL_IN to TAIL_OUT from his middle; a lizard it passes is caught unless it is TAIL_HIGH
+  // off the ground (a jump is 1.3 high and lasts 0.68 s) or beyond its tip.
+  SWEEP_RANGE: 6.5, SWEEP_WINDUP: 0.9, CROSS_SWEEP_WINDUP: 0.75, SWEEP_TIME: 0.8, SWEEP_REST: 1.2,
+  TAIL_IN: 2.3, TAIL_OUT: 8, TAIL_ARC: 0.22, TAIL_HIGH: 0.7,
   CALL: 1.1,                         // the bellow before the babies come out
   MIN_WAVE: 1.5,                     // he never flusters sooner than this after calling
   FLUSTER: 3.5, RECOVER: 1.5, EMERGE: 1.6,
@@ -30,7 +37,7 @@ export const PAPA = {
 };
 const REST = 1.0; // stands still this long after catching the lizard
 
-// makeModel(): { root, update(dt, speed, state, { look, rear }), rears? }, 1 unit long, facing +Z,
+// makeModel(): { root, update(dt, speed, state, { look, rear, sweepDir }), rears? }, 1 unit long, facing +Z,
 // standing over the middle of his body.
 // cfg: { x, z, health?, scale?, tune? (overrides for PAPA),
 //        family?: { send(n) -> how many came, out() -> how many are still after the lizard } }
@@ -64,6 +71,7 @@ export function createPapaGator(scene, colliders, makeModel, cfg = {}) {
     state: 'hidden', bodyR: P.BODY_R, rig, wave: 0, // wave: babies called this round
   };
   let timer = 0, rest = 0, speed = 0, waveT = 0, grace = 0, aim = 0, slide = 1, clock = 0;
+  let sweepNext = false, sweepDir = 1, spun = 0; // his attacks take turns: snap, sweep, snap...
   let pose = { sy: 1, pitch: 0, fwd: 0 };
 
   const cross = () => papa.health / papa.maxHealth <= P.CROSS_BELOW;
@@ -101,7 +109,7 @@ export function createPapaGator(scene, colliders, makeModel, cfg = {}) {
   function reset() {
     papa.pos.set(sx, terrainHeight(sx, sz), sz);
     papa.yaw = cfg.yaw ?? 0; papa.health = papa.maxHealth; papa.state = 'hidden'; papa.wave = 0;
-    timer = 0; rest = 0; speed = 0; waveT = 0; grace = 0; slide = 1;
+    timer = 0; rest = 0; speed = 0; waveT = 0; grace = 0; slide = 1; sweepNext = false; sweepDir = 1; spun = 0;
     pose = { sy: 0.72, pitch: 0, fwd: 0 };
     rig.visible = true; // asleep in the middle of the hollow, in plain sight
   }
@@ -153,8 +161,13 @@ export function createPapaGator(scene, colliders, makeModel, cfg = {}) {
         // out of reach: he waits below
         if (d > P.WAIT_R) step(dx / d, dz / d, P.WALK, dt);
         turn(facing, dt);
+      } else if (sweepNext && d <= P.SWEEP_RANGE) {
+        papa.state = 'sweepWind'; timer = cross() ? P.CROSS_SWEEP_WINDUP : P.SWEEP_WINDUP;
+        sweepNext = false; sweepDir = -sweepDir;
+        ev.windupNow = 'sweep';
       } else if (d <= P.SNAP_RANGE) {
         papa.state = 'snapWind'; timer = cross() ? P.CROSS_WINDUP : P.SNAP_WINDUP; aim = facing;
+        sweepNext = true;
         ev.windupNow = 'snap';
       } else {
         const before = d;
@@ -176,6 +189,23 @@ export function createPapaGator(scene, colliders, makeModel, cfg = {}) {
         timer -= dt;
         if (timer <= 0) stomp(P.SNAP_REST);
       }
+    } else if (papa.state === 'sweepWind') {
+      // mouth open, tail coiled to one side: time to get ready to jump (or to run out of reach)
+      timer -= dt;
+      if (timer <= 0) { papa.state = 'sweep'; spun = 0; }
+    } else if (papa.state === 'sweep') {
+      // he spins right round once, and his tail with him
+      const turnBy = Math.min(Math.PI * 2 - spun, (Math.PI * 2 * dt) / P.SWEEP_TIME);
+      spun += turnBy; papa.yaw += sweepDir * turnBy;
+      // where the lizard is, measured from his tail in the direction it is moving: the tail
+      // has just swept from -turnBy to 0
+      const tail = papa.yaw + Math.PI;
+      const ahead = Math.atan2(Math.sin(facing - tail), Math.cos(facing - tail)) * sweepDir;
+      if (canHurt && ahead <= P.TAIL_ARC && ahead >= -turnBy - P.TAIL_ARC && d >= P.TAIL_IN && d <= P.TAIL_OUT && high < P.TAIL_HIGH) {
+        // knocked along the way the tail is going, not away from his middle
+        ev.caught = new THREE.Vector3(px - sweepDir * Math.cos(tail), papa.pos.y, pz + sweepDir * Math.sin(tail));
+      }
+      if (spun >= Math.PI * 2 - 1e-6) stomp(P.SWEEP_REST);
     } else if (papa.state === 'fluster') {
       timer -= dt;
       if (timer <= 0) { tipOff(ev, player); call(); } // nobody landed on him: the same family comes out again
@@ -193,7 +223,7 @@ export function createPapaGator(scene, colliders, makeModel, cfg = {}) {
 
     // --- the lizard touching him or landing on him ---
     const s = papa.state;
-    const onFeet = s === 'stomp' || s === 'snapWind' || s === 'snap' || s === 'call';
+    const onFeet = s === 'stomp' || s === 'snapWind' || s === 'snap' || s === 'call' || s === 'sweepWind' || s === 'sweep';
     const airborne = player.velY < 0 || (player.onGround === false && player.velY > 0);
     if (!ev.caught && !ev.bounced) {
       if (s === 'fluster' && d < P.HIT_R) {
@@ -216,6 +246,7 @@ export function createPapaGator(scene, colliders, makeModel, cfg = {}) {
       : now === 'fluster' ? { sy: 0.6, pitch: 0, fwd: 0 }
         : now === 'call' || now === 'emerge' ? { sy: 1, pitch: 0.28, fwd: 0 }
           : now === 'snapWind' ? { sy: 1, pitch: 0.2, fwd: -0.7 }
+            : now === 'sweepWind' ? { sy: 0.85, pitch: 0.1, fwd: 0 }
             : now === 'snap' ? { sy: 0.9, pitch: -0.05, fwd: 1.3 }
               : { sy: 1, pitch: 0, fwd: 0 };
     const k = Math.min(1, dt * (now === 'snap' ? 22 : 7));
@@ -237,7 +268,7 @@ export function createPapaGator(scene, colliders, makeModel, cfg = {}) {
       z.material.opacity = Math.sin(Math.PI * k);
     });
     const look = Math.atan2(Math.sin(facing - papa.yaw), Math.cos(facing - papa.yaw));
-    v.update(dt, speed / 2.5, now, { look, pace: speed, rear });
+    v.update(dt, speed / 2.5, now, { look, pace: speed, rear, sweepDir });
     return ev;
   };
   return papa;

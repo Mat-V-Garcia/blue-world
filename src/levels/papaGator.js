@@ -70,6 +70,7 @@ export const BOSS = {
     name: 'Papa Gator',
     wake: 'Uh oh. The sleeping giant is stirring…',
     call: 'He is calling his babies!',
+    sweep: 'Tail sweep! Jump over it!',
     stuck: 'His babies have gone home! Jump on his back!',
     wait: 'Send his babies home first!',
     winTitle: 'The End',

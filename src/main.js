@@ -537,6 +537,7 @@ function bossFrame(dt, playing) {
   }
   if (ev.callNow) { sfx.bellow(); toast(world.boss.text.call); }
   if (ev.windupNow === 'snap') sfx.grunt();
+  if (ev.windupNow === 'sweep') { sfx.hiss(); toast(world.boss.text.sweep ?? 'Jump!'); }
   if (ev.windupNow === 'lunge') sfx.hiss();
   if (ev.windupNow && world.boss.kind === 'cat') sfx.meow(); // paw up, crouching to pounce, or reaching under the table
   if (ev.windupNow === 'dive') sfx.screech();
