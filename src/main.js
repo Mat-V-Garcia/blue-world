@@ -13,7 +13,7 @@ import { loadGatorModel, createSimpleGator } from './gatorModel.js';
 import { createTouchControls, isTouchDevice } from './touch.js';
 import { Player, CLING_GAP } from './player.js';
 import { createPebbles, createDust } from './pebbles.js';
-import { sfx } from './audio.js';
+import { sfx, music } from './audio.js';
 import { createTailDrop } from './tail.js';
 import { createBoss, BOSS } from './boss.js';
 import { createMamaCat } from './mamaCat.js';
@@ -249,6 +249,7 @@ async function init() {
 }
 
 function reset() {
+  music.stop(); // the boss, if there is one, is waiting again
   if (pebbles) pebbles.pebbles.forEach((p) => scene.remove(p.group));
   pebbles = createPebbles(scene, world.pebbleSpots);
   player = new Player(world.colliders);
@@ -280,6 +281,7 @@ function reset() {
 function drawBoss() {
   if (!boss) return;
   $('bossfill').style.width = `${(boss.health / boss.maxHealth) * 100}%`;
+  music.hurry(boss.health / boss.maxHealth <= 0.5);
   // until the boss comes out the pebble counter shows; once it is out, its health bar
   const out = boss.state !== 'hidden';
   $('bossbar').classList.toggle('hidden', !out);
@@ -414,6 +416,7 @@ $('skip').onclick = () => skipIntro();
 function bringBossOut() {
   if (!boss.emerge()) return;
   drawBoss();
+  music.start(world.boss.kind ?? 'tarantula');
   if (world.boss.kind === 'falcon') sfx.screech();
   else if (world.boss.kind === 'cat') sfx.meow();
   else if (world.boss.kind === 'papa') sfx.grunt();
@@ -555,6 +558,7 @@ function bossFrame(dt, playing) {
   }
   if (ev.defeated && state === 'play') {
     state = 'win';
+    music.stop();
     darkWant = 0; // the lights come back on
     if (!world.boss.sleeps) storm.set(0); // the sky clears (the cat sleeps on under its sunset)
     toast('You did it!');

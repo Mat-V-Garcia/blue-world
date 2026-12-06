@@ -65,3 +65,117 @@ export const sfx = {
     [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.12, 0.35, 'triangle', 0.16));
   },
 };
+
+// ---- 8-bit boss music: a tune for each boss, played on four chip-style voices ----
+// (two square waves for the lead and the arpeggio, a triangle for the bass, noise for the drums).
+// A tune is eight bars. `chords` is the chord of each bar and `lead` the melody in eighth
+// notes, both as steps of the minor scale from `root` (a MIDI note; 7 is an octave up):
+// a number plays that step, "-" holds the note before it, "." is a rest.
+const MINOR = [0, 2, 3, 5, 7, 8, 10];
+const TUNES = {
+  tarantula: { // creeping
+    bpm: 140, root: 57, chords: [0, 0, 5, 6, 0, 0, 5, 4],
+    lead: '0 . 0 2 4 - 2 . | 0 . 0 2 4 5 4 2 | 5 . 5 7 9 - 7 . | 6 . 6 8 10 - 8 6 | 7 - 4 7 9 - 7 4 | 7 - 4 7 11 9 7 4 | 5 7 9 7 5 7 9 12 | 11 - 8 - 6 4 3 1',
+  },
+  falcon: { // fast and soaring
+    bpm: 168, root: 62, chords: [0, 6, 5, 4, 0, 6, 5, 6],
+    lead: '7 - - 4 7 - 9 - | 8 - - 6 8 - 10 - | 9 - 7 5 9 - 7 5 | 8 - 6 4 8 6 4 6 | 7 - - 9 11 - 9 - | 10 - - 8 13 - 10 - | 12 11 9 7 12 11 9 7 | 13 - 10 - 8 10 13 15',
+  },
+  cat: { // sneaky and bouncy
+    bpm: 132, root: 64, chords: [0, 0, 3, 4, 0, 0, 5, 4],
+    lead: '0 . 2 . 4 . 2 . | 0 2 4 7 . 4 . . | 3 . 5 . 7 . 5 . | 4 6 8 6 4 . 3 . | 7 . 9 . 11 . 9 . | 7 9 11 14 . 11 . . | 12 . 9 . 7 . 5 . | 4 . 6 . 8 6 4 1',
+  },
+  papa: { // big and heavy
+    bpm: 156, root: 60, low: true, chords: [0, 5, 3, 4, 0, 5, 6, 4],
+    lead: '0 0 . 0 4 - 2 0 | 5 5 . 5 9 - 7 5 | 3 3 . 3 7 - 5 3 | 4 4 . 4 8 6 4 1 | 7 7 . 7 11 - 9 7 | 9 - 7 - 5 - 7 9 | 10 - 8 - 6 - 8 10 | 11 - 8 - 4 6 8 11',
+  },
+};
+// the lead as [eighth it starts on, scale step, how many eighths it lasts]
+function parseLead(text) {
+  const notes = [];
+  text.split(/[\s|]+/).filter(Boolean).forEach((tok, i) => {
+    if (tok === '-') { if (notes.length) notes[notes.length - 1][2]++; }
+    else if (tok !== '.') notes.push([i, Number(tok), 1]);
+  });
+  return notes;
+}
+const hz = (root, step) => 440 * Math.pow(2, (root + 12 * Math.floor(step / 7) + MINOR[((step % 7) + 7) % 7] - 69) / 12);
+
+let playing = null; // { timer, bus }
+let hissBuf = null;
+export const music = {
+  // kind: a boss kind ('tarantula', 'falcon', 'cat', 'papa'). Starting the tune already playing does nothing.
+  start(kind) {
+    const tune = TUNES[kind] ?? TUNES.tarantula;
+    if (playing?.tune === tune) return;
+    music.stop();
+    const a = ac();
+    const bus = a.createGain();
+    bus.gain.value = 0.55;
+    bus.connect(a.destination);
+    if (!hissBuf) {
+      hissBuf = a.createBuffer(1, a.sampleRate * 0.2, a.sampleRate);
+      const d = hissBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const lead = new Map(parseLead(tune.lead).map((n) => [n[0], n]));
+    const me = { tune, bus, timer: 0, fast: 1 };
+    // one note: a plain wave that starts at once and is cut off, the way a sound chip does it
+    const note = (type, freq, at, dur, gain, dropTo = 0) => {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, at);
+      if (dropTo) o.frequency.exponentialRampToValueAtTime(dropTo, at + dur);
+      g.gain.setValueAtTime(gain, at);
+      g.gain.setValueAtTime(gain * 0.7, at + dur * 0.6);
+      g.gain.linearRampToValueAtTime(0, at + dur);
+      o.connect(g).connect(bus);
+      o.start(at); o.stop(at + dur + 0.02);
+    };
+    const hit = (at, dur, gain, freq) => {
+      const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+      s.buffer = hissBuf; f.type = 'highpass'; f.frequency.value = freq;
+      g.gain.setValueAtTime(gain, at);
+      g.gain.exponentialRampToValueAtTime(0.001, at + dur);
+      s.connect(f).connect(g).connect(bus);
+      s.start(at); s.stop(at + dur);
+    };
+    let step = 0, next = a.currentTime + 0.1; // step: sixteenth notes, 128 to the loop
+    const bassRoot = tune.root - (tune.low ? 36 : 24);
+    const tick = () => {
+      if (document.hidden) return;
+      if (next < a.currentTime) next = a.currentTime + 0.05; // back from a hidden tab: carry on from now
+      while (next < a.currentTime + 0.2) {
+        const s16 = 60 / (tune.bpm * me.fast) / 4, s = step % 128, inBar = s % 16, chord = tune.chords[s >> 4];
+        if (s % 2 === 0) {
+          const n = lead.get(s / 2);
+          if (n) note('square', hz(tune.root, n[1]), next, n[2] * s16 * 2 * 0.92, 0.07);
+          // bass: the chord's root in eighths, jumping the octave on the off-beats
+          note('triangle', hz(bassRoot, chord + (inBar % 4 === 2 ? 7 : 0)), next, s16 * 1.7, 0.22);
+          hit(next, 0.03, 0.035, 7000); // hi-hat
+        }
+        // arpeggio: the chord's notes one after another, in sixteenths
+        note('square', hz(tune.root - 12, chord + [0, 2, 4, 7][s % 4]), next, s16 * 0.8, 0.028);
+        if (inBar === 0 || inBar === 8 || (tune.low && inBar === 10)) note('triangle', 150, next, 0.11, 0.3, 45); // kick
+        if (inBar === 4 || inBar === 12) hit(next, 0.12, 0.09, 1800);                                         // snare
+        if (s >= 120 && s % 2 === 0) hit(next, 0.07, 0.07, 1200);                                 // a fill into the next time round
+        next += s16; step++;
+      }
+    };
+    me.timer = setInterval(tick, 50);
+    tick();
+    playing = me;
+  },
+  // the boss is down to half: the tune speeds up a little
+  hurry(on) { if (playing) playing.fast = on ? 1.1 : 1; },
+  stop() {
+    if (!playing) return;
+    const { bus, timer } = playing;
+    playing = null;
+    clearInterval(timer);
+    const a = ac();
+    bus.gain.setValueAtTime(bus.gain.value, a.currentTime);
+    bus.gain.linearRampToValueAtTime(0, a.currentTime + 0.4);
+    setTimeout(() => bus.disconnect(), 700);
+  },
+};
