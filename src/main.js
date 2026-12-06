@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { terrainHeight, footprint } from './world.js';
+import { terrainHeight, footprint, clampToWorld } from './world.js';
 import { LEVELS, INVERTED_FROM, FINALE_FROM, levelLabel, currentLevelId, unlockedLevel, unlockLevel, unlockAll, migrateUnlocks } from './levels/index.js';
-import { harder } from './levels/inverted.js';
+import { harder, LOVE_BUGS } from './levels/inverted.js';
 import { DIFFICULTIES, difficulty, setDifficulty, withDifficulty, heartsAt } from './levels/difficulty.js';
 import { loadKittenModel, createSimpleKitten } from './kittenModel.js';
 import { loadPigeonModel, createSimplePigeon } from './pigeonModel.js';
@@ -14,6 +14,7 @@ import { loadGatorModel, createSimpleGator } from './gatorModel.js';
 import { createTouchControls, isTouchDevice } from './touch.js';
 import { Player, CLING_GAP } from './player.js';
 import { createPebbles, createDust } from './pebbles.js';
+import { createLoveBugs, placeLoveBugs, loveRules, healed } from './loveBugs.js';
 import { sfx, music } from './audio.js';
 import { createTailDrop } from './tail.js';
 import { createBoss, BOSS } from './boss.js';
@@ -147,16 +148,17 @@ document.addEventListener('pointerlockchange', () => {
 
 // ---------- Game objects ----------
 let state = 'loading';
-let world, player, lizard, pebbles, dust, tarantulas, tail;
+let world, player, lizard, pebbles, loveBugs, dust, tarantulas, tail;
 let collected = 0;
 // Boss level only: the giant tarantula, the storm it brings, and bits of web
 let boss = null, storm = null, stuckTold = false, strands = null;
 const splats = [];
-// Health: a life bar that lasts ten hits. A touch costs one; it refills slowly if you stay out of trouble.
-// (Beginner is kinder with all three times: see ./levels/difficulty.js.)
+// Health: a life bar that lasts ten hits. A touch costs one. It does not refill by itself:
+// life comes back by collecting love bugs (./loveBugs.js).
+// (Beginner is safe for longer after a hit and has more love bugs: see ./levels/difficulty.js.)
 const DIFFICULTY = difficulty(), EASE = heartsAt(DIFFICULTY);
-const MAX_HEARTS = 10, INVULN_TIME = 1.6 * EASE.safe, REGEN_DELAY = 8 * EASE.regenDelay, REGEN_EVERY = 10 * EASE.regenEvery;
-let hearts = MAX_HEARTS, invuln = 0, sinceHit = 99, regenT = 0;
+const MAX_HEARTS = 10, INVULN_TIME = 1.6 * EASE.safe;
+let hearts = MAX_HEARTS, invuln = 0;
 let biteT = 0, biteCD = 0, bitePressed = false;
 let tailPressed = false, scareT = 0; // scareT: how long the current push-ups have gone on
 const KITTEN_HINT = "Kittens don't mind! Try push-ups or drop your tail";
@@ -239,6 +241,15 @@ async function init() {
     strands.position.y = 0.2; strands.scale.z = 1.7; strands.visible = false;
     lizard.root.add(strands);
   }
+  // Love bugs: a few in every level, at spots picked from the level's own ground and colliders.
+  const loveRule = loveRules({ boss: !!world.boss, inverted: LEVEL.inverted ? LOVE_BUGS : null, ease: EASE });
+  loveBugs = createLoveBugs(scene, placeLoveBugs(loveRule.count, {
+    colliders: world.colliders, pebbleSpots: world.pebbleSpots, start: world.spawn ?? { x: 0, z: 0 }, height: terrainHeight, seed: LEVEL_ID,
+    inside: (x, z) => { const [cx, cz] = clampToWorld(x, z, 3); return cx === x && cz === z; },
+  }), loveRule, (o) => {
+    flip.markUnflipped(scene, o); // they stay red in the flipped world, like the hearts they give
+    if (world.boss?.dark) flip.markDark(scene, o); // ...and can be found when the lights are out
+  });
   flip.markUnflipped(scene, lizard.root); // the lizard keeps its own colours
   tarantulas.spiders.forEach((s) => flip.markUnflipped(scene, s.v.root)); // enemies go red and black instead
   if (boss) {
@@ -269,8 +280,9 @@ function reset() {
   collected = 0;
   $('count').textContent = '0';
   camTarget.copy(player.pos);
-  hearts = MAX_HEARTS; invuln = 0; sinceHit = 99;
+  hearts = MAX_HEARTS; invuln = 0;
   drawHearts();
+  loveBugs?.restock();
   tarantulas?.reset();
   tail?.reset();
   closeIntro();
@@ -302,7 +314,6 @@ function drawHearts() {
 function getHurt(from, held = false) {
   hearts--;
   if (!held) invuln = INVULN_TIME;
-  sinceHit = 0; regenT = 0;
   if (!held) player.hurt(from.x, from.z);
   sfx.hurt();
   drawHearts();
@@ -326,12 +337,13 @@ function getHurt(from, held = false) {
       camYaw = player.yaw + Math.PI; moveBasisYaw = camYaw;
       camTarget.copy(player.pos);
       hearts = MAX_HEARTS; invuln = 2.5;
+      loveBugs.restock(); // every love bug is back too
       tail.reset();
       drawHearts();
       $('flash').classList.remove('show');
     }, 450);
   } else {
-    toast('Ouch!');
+    toast(hearts <= 4 ? 'Ouch! Find a love bug' : 'Ouch!');
   }
 }
 
@@ -714,11 +726,6 @@ function frame(dt) {
   }
   if (boss) bossFrame(dt, playing);
   invuln = Math.max(0, invuln - dt);
-  sinceHit += dt;
-  if (playing && hearts < MAX_HEARTS && sinceHit > REGEN_DELAY) {
-    regenT += dt;
-    if (regenT > REGEN_EVERY) { regenT = 0; hearts++; drawHearts(); }
-  }
   lizard.root.visible = invuln > 0 ? Math.floor(t * 14) % 2 === 0 : true; // flash while safe
 
   if (player.landed) { dust.puff(player.pos, 10, 1); sfx.land(); }
@@ -782,6 +789,19 @@ function frame(dt) {
     }
   }
 
+  // ---- Love bugs: walking into one gives life back (it stays put while the bar is full)
+  const love = loveBugs.update(dt, t, player.pos, hearts, MAX_HEARTS, playing && hearts > 0);
+  if (love.got) {
+    const before = hearts;
+    hearts = healed(hearts, MAX_HEARTS, loveBugs.rules.heal);
+    drawHearts();
+    const h = $('hearts');
+    h.classList.add('bump');
+    setTimeout(() => h.classList.remove('bump'), 200);
+    sfx.love();
+    toast(`Love bug! +${hearts - before} life`);
+  } else if (love.full) toast('Life is full! Save it for later');
+
   // camera
   if (state === 'title') camYaw += dt * 0.15; // slow orbit behind the title card
   // Auto-follow: ease the camera round behind the lizard while it moves, so you can
@@ -830,4 +850,4 @@ function frame(dt) {
 
 init();
 // handy for debugging / testing in the console
-window.__game = { get player() { return player; }, get pebbles() { return pebbles; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; }, set camPitch(v) { camPitch = v; }, get keys() { return keys; }, get tarantulas() { return tarantulas; }, get hearts() { return hearts; }, get tail() { return tail; }, get level() { return world; }, get state() { return state; }, get difficulty() { return DIFFICULTY; }, get boss() { return boss; }, get intro() { return intro; }, skipIntro, get storm() { return storm; }, get flip() { return flip; }, setFlipped, start, frame };
+window.__game = { get player() { return player; }, get pebbles() { return pebbles; }, get loveBugs() { return loveBugs; }, hurt() { getHurt(player.pos); }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; }, set camPitch(v) { camPitch = v; }, get keys() { return keys; }, get tarantulas() { return tarantulas; }, get hearts() { return hearts; }, get tail() { return tail; }, get level() { return world; }, get state() { return state; }, get difficulty() { return DIFFICULTY; }, get boss() { return boss; }, get intro() { return intro; }, skipIntro, get storm() { return storm; }, get flip() { return flip; }, setFlipped, start, frame };
