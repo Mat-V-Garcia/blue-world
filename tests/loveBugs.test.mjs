@@ -69,8 +69,8 @@ test('walking into a love bug collects it only when the life bar is not full', (
   assert.ok(b.on);
   stepLoveBugs(bugs, 0.016, { x: 5, y: 0, z: 0 }, 10, 10);
   assert.equal(stepLoveBugs(bugs, 0.016, { x: 0.5, y: 0, z: 0 }, 10, 10).full, b);
-  // it does not go anywhere or go away while it waits
-  stepLoveBugs(bugs, 600, { x: 50, y: 0, z: 0 }, 10, 10);
+  // it does not go anywhere while it is out
+  stepLoveBugs(bugs, 1, { x: 50, y: 0, z: 0 }, 10, 10);
   assert.deepEqual([b.on, b.x, b.z], [true, 0, 0]);
   // not from high above it, and not while nobody is playing
   assert.equal(stepLoveBugs(bugs, 0.016, { x: 0, y: 3, z: 0 }, 5, 10).got, null);
@@ -79,6 +79,25 @@ test('walking into a love bug collects it only when the life bar is not full', (
   assert.equal(stepLoveBugs(bugs, 0.016, { x: 0.5, y: 0.3, z: 0 }, 9, 10).got, b);
   assert.equal(on(bugs).length, 0);
   assert.deepEqual(stepLoveBugs(bugs, 100, { x: 0.5, y: 0, z: 0 }, 5, 10), { got: null, full: null });
+});
+
+test('a love bug is gone after five seconds, and no life comes from it', () => {
+  assert.equal(LOVE.STAY, 5);
+  const bugs = loveBugState();
+  const b = hitForLove(bugs, { x: 0, y: 0, z: 0 });
+  for (let i = 0; i < 49; i++) stepLoveBugs(bugs, 0.1, { x: 9, y: 0, z: 0 }, 5, 10);
+  assert.ok(b.on); // 4.9 seconds: still there
+  assert.deepEqual(stepLoveBugs(bugs, 0.2, { x: 0, y: 0, z: 0 }, 5, 10), { got: null, full: null }); // too late, even standing on it
+  assert.ok(!b.on);
+  // a full life bar does not keep it either
+  const c = hitForLove(bugs, { x: 0, y: 0, z: 0 });
+  stepLoveBugs(bugs, 5.1, { x: 0, y: 0, z: 0 }, 10, 10);
+  assert.ok(!c.on);
+  // Beginner's stay longer
+  const d = hitForLove(bugs, { x: 0, y: 0, z: 0 });
+  stepLoveBugs(bugs, 7.5, { x: 9, y: 0, z: 0 }, 5, 10, 8);
+  assert.ok(d.on);
+  assert.equal(stepLoveBugs(bugs, 0.1, { x: 0, y: 0, z: 0 }, 5, 10, 8).got, d);
 });
 
 test('only one love bug is collected at a time', () => {
@@ -91,7 +110,7 @@ test('only one love bug is collected at a time', () => {
 
 test('three can be out at once; a fourth takes the place of the oldest', () => {
   const bugs = loveBugState();
-  for (const x of [10, 20, 30]) { hitForLove(bugs, { x, y: 0, z: 0 }); stepLoveBugs(bugs, 1, null, 10, 10); }
+  for (const x of [10, 20, 30]) { hitForLove(bugs, { x, y: 0, z: 0 }); stepLoveBugs(bugs, 0.5, null, 10, 10); }
   assert.deepEqual(on(bugs).map((b) => b.x).sort(), [10, 20, 30]);
   hitForLove(bugs, { x: 40, y: 0, z: 0 });
   assert.deepEqual(on(bugs).map((b) => b.x).sort(), [20, 30, 40]);
@@ -109,13 +128,13 @@ test('running out of life clears the bugs that are out and starts the count agai
 
 test('how often and how much: Normal is the baseline, Beginner bugs give more, inverted needs two hits', () => {
   const normal = heartsAt('normal'), beginner = heartsAt('beginner');
-  assert.deepEqual(loveRules(), { life: 1, every: 1, max: 3 });
-  assert.deepEqual(loveRules({ ease: normal }), { life: 1, every: 1, max: 3 });
-  assert.deepEqual(loveRules({ ease: beginner }), { life: 2, every: 1, max: 3 });
+  assert.deepEqual(loveRules(), { life: 1, stay: 5, every: 1, max: 3 });
+  assert.deepEqual(loveRules({ ease: normal }), { life: 1, stay: 5, every: 1, max: 3 });
+  assert.deepEqual(loveRules({ ease: beginner }), { life: 2, stay: 8, every: 1, max: 3 });
   assert.deepEqual(LOVE_BUGS, { every: 2 });
-  assert.deepEqual(loveRules({ inverted: LOVE_BUGS, ease: normal }), { life: 1, every: 2, max: 3 });
+  assert.deepEqual(loveRules({ inverted: LOVE_BUGS, ease: normal }), { life: 1, stay: 5, every: 2, max: 3 });
   // inverted on Beginner sits in between
-  assert.deepEqual(loveRules({ inverted: LOVE_BUGS, ease: beginner }), { life: 2, every: 2, max: 3 });
+  assert.deepEqual(loveRules({ inverted: LOVE_BUGS, ease: beginner }), { life: 2, stay: 8, every: 2, max: 3 });
   // every hit on a regular level brings a bug; on an inverted one, every second hit
   const a = loveBugState(), b = loveBugState();
   assert.deepEqual([1, 2, 3, 4].map(() => !!hitForLove(a, { x: 0, y: 0, z: 0 }, 1)), [true, true, true, true]);

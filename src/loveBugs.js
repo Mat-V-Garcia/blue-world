@@ -5,14 +5,16 @@ import { createLoveBugModel } from './loveBugModel.js';
 // Love bugs: small bugs whose wings are hearts. They are how the lizard gets life back.
 // They are not lying about the level: one comes out when the lizard hits an enemy (lands
 // on it, bites it, or lands on a boss's back). It pops out next to the lizard and sits
-// there (they never fly or walk anywhere) until the lizard walks into it. With a full
-// life bar it is left where it is, for later.
+// there (they never fly or walk anywhere), but not for long: after a few seconds it is
+// gone, and so is the life it would have given. With a full life bar it cannot be collected.
 //
 // The rules are the plain functions at the top (tests/loveBugs.test.mjs); the part that
 // draws them is createLoveBugs at the bottom.
 export const LOVE = {
   LIFE: 1,          // life one love bug gives back (the bar holds ten; a hit costs one)
   EVERY: 1,         // a bug comes out on every hit (2: every second hit)
+  STAY: 5,          // seconds it stays out before it disappears (it blinks for the last BLINK of them)
+  BLINK: 1.5,
   MAX_OUT: 3,       // how many can be out at once; one more and the oldest goes
   OUT: 1.6,         // how far from the lizard it comes out, ahead of it where it can be seen
   CLEAR: 0.6,       // ...and how far it keeps from walls, rocks and the rest
@@ -25,7 +27,7 @@ export const LOVE = {
 //   inverted: the inverted levels' numbers, LOVE_BUGS in ./levels/inverted.js (or nothing)
 //   ease:     the difficulty's numbers, heartsAt() in ./levels/difficulty.js
 export function loveRules({ inverted = null, ease = {} } = {}) {
-  return { life: ease.bugLife ?? LOVE.LIFE, every: inverted?.every ?? LOVE.EVERY, max: LOVE.MAX_OUT };
+  return { life: ease.bugLife ?? LOVE.LIFE, stay: ease.bugStay ?? LOVE.STAY, every: inverted?.every ?? LOVE.EVERY, max: LOVE.MAX_OUT };
 }
 
 // The life bar after a love bug: never more than full.
@@ -67,13 +69,15 @@ export function hitForLove(bugs, spot, every = LOVE.EVERY) {
 
 // One step. Returns { got, full }:
 //   got:  the bug collected this step (the lizard walked into it and the life bar is not full)
-//   full: the bug the lizard walked into with a full life bar. It stays where it is.
+//   full: the bug the lizard walked into with a full life bar. It is not collected.
 //         (Said once each time the lizard comes up to it, not every step it stands there.)
-export function stepLoveBugs(bugs, dt, pos, hearts, max) {
+// A bug that has been out for `stay` seconds disappears, collected or not.
+export function stepLoveBugs(bugs, dt, pos, hearts, max, stay = LOVE.STAY) {
   const out = { got: null, full: null };
   for (const b of bugs) {
     if (!b.on) continue;
     b.age += dt;
+    if (b.age >= stay) { b.on = false; continue; }
     const touching = pos && Math.hypot(b.x - pos.x, b.z - pos.z) < LOVE.REACH && Math.abs(b.y - pos.y) < LOVE.REACH_UP;
     if (!touching) { b.told = false; continue; }
     if (out.got || b.age < LOVE.WAIT) continue; // one at a time, and not before it has been seen
@@ -154,11 +158,13 @@ export function createLoveBugs(scene, rules, mark = () => {}) {
     clear() { clearLoveBugs(bugs); },
     // playing: bugs can only be collected while the game is being played
     update(dt, t, playerPos, hearts, max, playing) {
-      const out = stepLoveBugs(bugs, dt, playing ? playerPos : null, hearts, max);
+      const out = stepLoveBugs(bugs, dt, playing ? playerPos : null, hearts, max, rules.stay);
       if (out.got) burst(out.got);
       for (const [i, b] of bugs.entries()) {
         const w = views[i];
-        w.g.visible = b.on;
+        const left = rules.stay - b.age;
+        // about to go: it blinks, faster and faster
+        w.g.visible = b.on && (left > LOVE.BLINK || Math.floor(b.age * (left > LOVE.BLINK / 2 ? 6 : 12)) % 2 === 0);
         if (!b.on) continue;
         w.g.position.set(b.x, b.y, b.z);
         const pop = Math.min(1, b.age * 3); // it pops out with a little hop

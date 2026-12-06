@@ -155,7 +155,7 @@ let boss = null, storm = null, stuckTold = false, strands = null;
 const splats = [];
 // Health: a life bar that lasts ten hits. A touch costs one. It does not refill by itself:
 // hitting an enemy brings a love bug out, and collecting it gives life back (./loveBugs.js).
-// (Beginner is safe for longer after a hit and its love bugs give more: see ./levels/difficulty.js.)
+// (Beginner is safe for longer after a hit, and its love bugs give more and stay longer: see ./levels/difficulty.js.)
 const DIFFICULTY = difficulty(), EASE = heartsAt(DIFFICULTY);
 const MAX_HEARTS = 10, INVULN_TIME = 1.6 * EASE.safe;
 let hearts = MAX_HEARTS, invuln = 0;
@@ -801,7 +801,7 @@ function frame(dt) {
     }
   }
 
-  // ---- Love bugs: walking into one that has come out gives life back (it stays put while the bar is full)
+  // ---- Love bugs: walking into one before it disappears gives life back (not when the bar is full)
   const love = loveBugs.update(dt, t, player.pos, hearts, MAX_HEARTS, playing && hearts > 0);
   if (love.got) {
     const before = hearts;
@@ -812,7 +812,7 @@ function frame(dt) {
     setTimeout(() => h.classList.remove('bump'), 200);
     sfx.love();
     toast(`Love bug! +${hearts - before} life`);
-  } else if (love.full) toast('Life is full! Save it for later');
+  } else if (love.full) toast('Life is full!');
 
   // camera
   if (state === 'title') camYaw += dt * 0.15; // slow orbit behind the title card

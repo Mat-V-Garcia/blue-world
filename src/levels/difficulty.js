@@ -24,7 +24,7 @@ import { LOVE } from '../loveBugs.js';
 //           wait: more warning before an attack, more time to jump on its back afterwards.
 //   hearts: the lizard's own rules. `safe`: how long it is safe after a hit, multiplied.
 //           `bugLife`: how much life one love bug gives back (hitting an enemy brings
-//           one out: see ../loveBugs.js).
+//           one out: see ../loveBugs.js). `bugStay`: seconds it stays out before it disappears.
 export const DIFFICULTIES = {
   beginner: {
     label: 'Beginner', note: 'Slower enemies, gentler bosses',
@@ -53,7 +53,7 @@ export const DIFFICULTIES = {
         WAVES: 0.6, // six babies a round instead of ten
       },
     },
-    hearts: { safe: 1.5, bugLife: 2 },
+    hearts: { safe: 1.5, bugLife: 2, bugStay: 8 },
   },
   normal: { label: 'Normal', note: 'The game as it was made' },
   hard: { label: 'Hard', note: 'Coming soon', soon: true },
@@ -107,7 +107,7 @@ export function bossAt(boss, id = DEFAULT) {
 
 // The lizard's own rules at this difficulty (see MAX_HEARTS in main.js and loveRules() in ../loveBugs.js).
 export function heartsAt(id = DEFAULT) {
-  return { safe: 1, bugLife: LOVE.LIFE, ...DIFFICULTIES[id]?.hearts };
+  return { safe: 1, bugLife: LOVE.LIFE, bugStay: LOVE.STAY, ...DIFFICULTIES[id]?.hearts };
 }
 
 // What a level's build() returned, with its enemies and its boss set for this difficulty.
