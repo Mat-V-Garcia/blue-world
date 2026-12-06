@@ -69,10 +69,16 @@ export const sfx = {
 // ---- 8-bit boss music: a tune for each boss, played on four chip-style voices ----
 // (two square waves for the lead and the arpeggio, a triangle for the bass, noise for the drums).
 // A tune is eight bars (or more: one for each chord). `chords` is the chord of each bar and `lead` the melody in eighth
-// notes, both as steps of the minor scale from `root` (a MIDI note; 7 is an octave up):
+// notes, both as steps of the scale (the minor, unless the tune has its own `scale`) from `root` (a MIDI note; 7 is an octave up):
 // a number plays that step, "-" holds the note before it, "." is a rest.
-const MINOR = [0, 2, 3, 5, 7, 8, 10];
+const MINOR = [0, 2, 3, 5, 7, 8, 10], MAJOR = [0, 2, 4, 5, 7, 9, 11];
+const EXPLORE = '4 . 2 4 7 - 4 . | 5 . 3 5 7 - 5 . | 3 . 5 7 8 - 7 5 | 4 - 6 - 8 6 4 . | 7 . 9 7 11 - 9 7 | 9 . 7 5 9 - 7 5 | 10 - 8 - 7 5 3 5 | 4 - 6 8 11 - . .';
 const TUNES = {
+  // The regular levels: a sunny wandering tune in a major key, quiet and light on the drums
+  // (`light`), so it can run for a whole level. The inverted levels play the very same tune
+  // in the minor, a little slower: the world's colours are flipped, and so is its music.
+  explore: { bpm: 112, root: 60, scale: MAJOR, light: true, volume: 0.36, chords: [0, 5, 3, 4, 0, 5, 3, 4], lead: EXPLORE },
+  exploreDark: { bpm: 104, root: 57, light: true, volume: 0.36, chords: [0, 5, 3, 4, 0, 5, 3, 4], lead: EXPLORE },
   tarantula: { // creeping
     bpm: 140, root: 57, chords: [0, 0, 5, 6, 0, 0, 5, 4],
     lead: '0 . 0 2 4 - 2 . | 0 . 0 2 4 5 4 2 | 5 . 5 7 9 - 7 . | 6 . 6 8 10 - 8 6 | 7 - 4 7 9 - 7 4 | 7 - 4 7 11 9 7 4 | 5 7 9 7 5 7 9 12 | 11 - 8 - 6 4 3 1',
@@ -113,19 +119,20 @@ function parseLead(text) {
   return notes;
 }
 // raise: the scale's seventh note is played a semitone higher
-const hz = (root, step, raise = false) => { const d = ((step % 7) + 7) % 7; return 440 * Math.pow(2, (root + 12 * Math.floor(step / 7) + MINOR[d] + (raise && d === 6 ? 1 : 0) - 69) / 12); };
+const pitch = (scale, root, step, raise = false) => { const d = ((step % 7) + 7) % 7; return 440 * Math.pow(2, (root + 12 * Math.floor(step / 7) + scale[d] + (raise && d === 6 ? 1 : 0) - 69) / 12); };
 
 let playing = null; // { timer, bus }
 let hissBuf = null;
 export const music = {
-  // kind: a boss kind ('tarantula', 'falcon', 'cat', 'papa'), or 'wait' for before the boss comes out. Starting the tune already playing does nothing.
+  // kind: a boss kind ('tarantula', 'falcon', 'cat', 'papa'), 'wait' for before the boss comes out, or
+  // 'explore' / 'exploreDark' for a level with no boss. Starting the tune already playing does nothing.
   start(kind) {
     const tune = TUNES[kind] ?? TUNES.tarantula;
     if (playing?.tune === tune) return;
     music.stop();
     const a = ac();
     const bus = a.createGain();
-    bus.gain.value = 0.55;
+    bus.gain.value = tune.volume ?? 0.55;
     bus.connect(a.destination);
     if (!hissBuf) {
       hissBuf = a.createBuffer(1, a.sampleRate * 0.2, a.sampleRate);
@@ -134,6 +141,7 @@ export const music = {
     }
     const lead = new Map(parseLead(tune.lead).map((n) => [n[0], n]));
     const me = { tune, bus, timer: 0, fast: 1, build: 0 };
+    const hz = (root, step, raise) => pitch(tune.scale ?? MINOR, root, step, raise);
     // one note: a plain wave that starts at once and is cut off, the way a sound chip does it
     const note = (type, freq, at, dur, gain, dropTo = 0) => {
       const o = a.createOscillator(), g = a.createGain();
@@ -190,9 +198,9 @@ export const music = {
         }
         // arpeggio: the chord's notes one after another, in sixteenths
         note('square', hz(tune.root - 12, chord + [0, 2, 4, 7][s % 4], up), next, s16 * 0.8, 0.028);
-        if (inBar === 0 || inBar === 8 || (tune.low && inBar === 10)) note('triangle', 150, next, 0.11, 0.3, 45); // kick
-        if (inBar === 4 || inBar === 12) hit(next, 0.12, 0.09, 1800);                                         // snare
-        if (s >= loop - 8 && (s % 2 === 0 || tune.gallop)) hit(next, 0.07, 0.07, 1200);                                 // a fill into the next time round
+        if (inBar === 0 || (!tune.light && inBar === 8) || (tune.low && inBar === 10)) note('triangle', 150, next, 0.11, 0.3, 45); // kick
+        if (inBar === 4 || inBar === 12) hit(next, tune.light ? 0.05 : 0.12, tune.light ? 0.04 : 0.09, tune.light ? 4000 : 1800);  // snare (a light tune: just a tap)
+        if (!tune.light && s >= loop - 8 && (s % 2 === 0 || tune.gallop)) hit(next, 0.07, 0.07, 1200);                                 // a fill into the next time round
         next += s16; step++;
       }
     };

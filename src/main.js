@@ -331,9 +331,12 @@ function getHurt(from, held = false) {
   }
 }
 
-// On a boss level, until the boss comes out: the waiting tune, fuller the more pebbles are found.
+// The music while pebbles are being found. A level with no boss: its wandering tune (the minor one
+// when the level is inverted). A boss level, until the boss comes out: the waiting tune, fuller
+// the more pebbles are found.
 function waitMusic() {
-  if (!boss || boss.state !== 'hidden') return;
+  if (!boss) { music.start(LEVEL.inverted ? 'exploreDark' : 'explore'); return; }
+  if (boss.state !== 'hidden') return;
   music.start('wait');
   music.build(collected / TOTAL);
 }
@@ -751,6 +754,7 @@ function frame(dt) {
       startIntro();
     } else if (collected === TOTAL) {
       state = 'win';
+      music.stop();
       sfx.win();
       setTimeout(() => {
         document.exitPointerLock?.();
