@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { terrainHeight, footprint } from './world.js';
 import { LEVELS, INVERTED_FROM, FINALE_FROM, levelLabel, currentLevelId, unlockedLevel, unlockLevel, unlockAll, migrateUnlocks } from './levels/index.js';
 import { harder } from './levels/inverted.js';
+import { DIFFICULTIES, difficulty, setDifficulty, withDifficulty, heartsAt } from './levels/difficulty.js';
 import { loadKittenModel, createSimpleKitten } from './kittenModel.js';
 import { loadPigeonModel, createSimplePigeon } from './pigeonModel.js';
 import { createLizard } from './lizard.js';
@@ -152,7 +153,9 @@ let collected = 0;
 let boss = null, storm = null, stuckTold = false, strands = null;
 const splats = [];
 // Health: a life bar that lasts ten hits. A touch costs one; it refills slowly if you stay out of trouble.
-const MAX_HEARTS = 10, INVULN_TIME = 1.6, REGEN_DELAY = 8, REGEN_EVERY = 10;
+// (Beginner is kinder with all three times: see ./levels/difficulty.js.)
+const DIFFICULTY = difficulty(), EASE = heartsAt(DIFFICULTY);
+const MAX_HEARTS = 10, INVULN_TIME = 1.6 * EASE.safe, REGEN_DELAY = 8 * EASE.regenDelay, REGEN_EVERY = 10 * EASE.regenEvery;
 let hearts = MAX_HEARTS, invuln = 0, sinceHit = 99, regenT = 0;
 let biteT = 0, biteCD = 0, bitePressed = false;
 let tailPressed = false, scareT = 0; // scareT: how long the current push-ups have gone on
@@ -180,6 +183,7 @@ async function init() {
   const levelModule = await LEVEL.load();
   world = await levelModule.build(scene, { inverted: !!LEVEL.inverted });
   if (LEVEL.inverted) world = harder(world); // faster, sharper enemies and a tougher boss
+  world = withDifficulty(world, DIFFICULTY); // Beginner: slower, fewer enemies and a gentler boss (Normal: no change)
   if (world.horizonColor) scene.fog.color.copy(world.horizonColor);
   try {
     lizard = await createLizardModel();
@@ -392,6 +396,15 @@ function setupTitle() {
     b.onclick = () => { if (Number(b.dataset.id) !== LEVEL_ID) goToLevel(Number(b.dataset.id), false); };
   });
   $('levels').classList.toggle('hidden', LEVELS.length < 2);
+  // the difficulty picker: one button each; one that is not made yet shows greyed out
+  $('difficulty').innerHTML = Object.entries(DIFFICULTIES).map(([id, d]) =>
+    `<button class="diff${id === DIFFICULTY ? ' here' : ''}" data-id="${id}" aria-pressed="${id === DIFFICULTY}" ${d.soon ? 'disabled' : ''}>`
+    + `${d.label}${d.soon ? ' <span>soon</span>' : ''}</button>`).join('');
+  $('difficulty-note').textContent = DIFFICULTIES[DIFFICULTY].note;
+  $('difficulty').querySelectorAll('button:not([disabled])').forEach((b) => {
+    // the level is built for one difficulty, so choosing another loads the page again
+    b.onclick = () => { if (b.dataset.id !== DIFFICULTY && setDifficulty(b.dataset.id)) location.reload(); };
+  });
 }
 
 // A way in for testing: three quick clicks (or taps) on the "B" of "Blue World" open every level.
@@ -817,4 +830,4 @@ function frame(dt) {
 
 init();
 // handy for debugging / testing in the console
-window.__game = { get player() { return player; }, get pebbles() { return pebbles; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; }, set camPitch(v) { camPitch = v; }, get keys() { return keys; }, get tarantulas() { return tarantulas; }, get hearts() { return hearts; }, get tail() { return tail; }, get level() { return world; }, get state() { return state; }, get boss() { return boss; }, get intro() { return intro; }, skipIntro, get storm() { return storm; }, get flip() { return flip; }, setFlipped, start, frame };
+window.__game = { get player() { return player; }, get pebbles() { return pebbles; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; }, set camPitch(v) { camPitch = v; }, get keys() { return keys; }, get tarantulas() { return tarantulas; }, get hearts() { return hearts; }, get tail() { return tail; }, get level() { return world; }, get state() { return state; }, get difficulty() { return DIFFICULTY; }, get boss() { return boss; }, get intro() { return intro; }, skipIntro, get storm() { return storm; }, get flip() { return flip; }, setFlipped, start, frame };

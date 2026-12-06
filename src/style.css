@@ -113,6 +113,13 @@ body.touch-mode .mouse-only { display: none; }
 .lvl span { font-weight: 600; }
 .lvl.here { background: #1d6fb0; color: #fff; border-color: #1d6fb0; box-shadow: 0 3px 0 #134c79; }
 .lvl[disabled] { opacity: .5; cursor: not-allowed; filter: grayscale(.6); }
+/* the difficulty picker under Play: three buttons side by side, big enough for a thumb */
+.difficulty { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
+.diff { font-size: 16px; min-height: 44px; padding: 8px 16px; background: #fff; color: #4a2f22; box-shadow: 0 3px 0 #d79a6a; border: 2px solid #f0d9c2; touch-action: manipulation; }
+.diff.here { background: #1d6fb0; color: #fff; border-color: #1d6fb0; box-shadow: 0 3px 0 #134c79; }
+.diff[disabled] { opacity: .5; cursor: not-allowed; filter: grayscale(.6); }
+.diff span { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+#difficulty-note { margin: 8px 0 0; }
 .win-btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
 button.secondary { background: #fff; color: #1d6fb0; box-shadow: 0 5px 0 #d79a6a; }
 
