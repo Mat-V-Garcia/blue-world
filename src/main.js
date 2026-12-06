@@ -151,8 +151,8 @@ let collected = 0;
 // Boss level only: the giant tarantula, the storm it brings, and bits of web
 let boss = null, storm = null, stuckTold = false, strands = null;
 const splats = [];
-// Health: 5 hearts. A touch costs one; they refill slowly if you stay out of trouble.
-const MAX_HEARTS = 5, INVULN_TIME = 1.6, REGEN_DELAY = 8, REGEN_EVERY = 10;
+// Health: a life bar that lasts ten hits. A touch costs one; it refills slowly if you stay out of trouble.
+const MAX_HEARTS = 10, INVULN_TIME = 1.6, REGEN_DELAY = 8, REGEN_EVERY = 10;
 let hearts = MAX_HEARTS, invuln = 0, sinceHit = 99, regenT = 0;
 let biteT = 0, biteCD = 0, bitePressed = false;
 let tailPressed = false, scareT = 0; // scareT: how long the current push-ups have gone on
@@ -287,8 +287,9 @@ function drawBoss() {
 }
 
 function drawHearts() {
-  $('hearts').innerHTML = Array.from({ length: MAX_HEARTS }, (_, i) =>
-    `<span class="heart${i < hearts ? '' : ' empty'}">♥</span>`).join('');
+  const left = Math.max(0, hearts);
+  $('hearts').innerHTML = `<span class="heart">♥</span><div class="track"><div class="fill${left <= 3 ? ' low' : ''}" style="width:${left / MAX_HEARTS * 100}%"></div></div>`;
+  $('hearts').setAttribute('aria-label', `Life: ${left} of ${MAX_HEARTS}`);
 }
 
 // held: the lizard is in Papa Gator's mouth, so it is not knocked away or made safe
