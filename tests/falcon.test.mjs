@@ -66,7 +66,7 @@ test('landing on its back while it is down takes 1 health, once', () => {
   const b = make(), p = liz(0, 0);
   b.emerge(); miss(b, p);
   assert.equal(land(b, p).hit, true);
-  assert.equal(b.health, 5);
+  assert.equal(b.health, FALCON.HEALTH - 1);
   assert.equal(b.state, 'circle');
   assert.equal(b.update(1 / 60, p, true).hit, false);
 });
@@ -110,10 +110,10 @@ test('a dive at a lizard on a roof lands on the roof', () => {
   assert.ok(Math.abs(b.pos.y - 3.0) < 0.01);
   assert.equal(land(b, p).hit, true);
 });
-test('time on the ground shrinks to 1.7 s at 1 health; the sixth hit defeats it', () => {
+test('time on the ground shrinks to 1.7 s at 1 health; the tenth hit defeats it', () => {
   const b = make(), p = liz(0, 0);
   b.emerge();
-  for (let n = 6; n > 1; n--) { miss(b, p); assert.equal(land(b, p).hit, true); p.pos.y = 0; p.velY = 0; }
+  for (let n = FALCON.HEALTH; n > 1; n--) { miss(b, p); assert.equal(land(b, p).hit, true); p.pos.y = 0; p.velY = 0; }
   assert.equal(b.health, 1);
   miss(b, p);
   for (let i = 0; i < 1.6 * 60; i++) b.update(1 / 60, p, true);
@@ -130,7 +130,7 @@ test('time on the ground shrinks to 1.7 s at 1 health; the sixth hit defeats it'
 test('below half health it hovers for less time', () => {
   const b = make(), p = liz(0, 0);
   b.emerge();
-  for (let n = 0; n < 4; n++) { miss(b, p); land(b, p); p.pos.y = 0; p.velY = 0; }
+  for (let n = 0; n < FALCON.HEALTH - 2; n++) { miss(b, p); land(b, p); p.pos.y = 0; p.velY = 0; }
   assert.equal(b.health, 2);
   until(b, p, (e) => e.windupNow);
   for (let i = 0; i < FALCON.WINDUP * FALCON.ANGRY * 60 + 2; i++) b.update(1 / 60, p, true);
@@ -158,7 +158,7 @@ test('reset puts it back on its perch at full health', () => {
   const b = make(), p = liz(0, 0);
   b.emerge(); miss(b, p); land(b, p);
   b.reset();
-  assert.equal(b.state, 'hidden'); assert.equal(b.health, 6);
+  assert.equal(b.state, 'hidden'); assert.equal(b.health, FALCON.HEALTH);
   assert.deepEqual([b.pos.x, b.pos.y, b.pos.z], [-20, 30, 20]);
 });
 

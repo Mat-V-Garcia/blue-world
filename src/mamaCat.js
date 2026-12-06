@@ -4,11 +4,11 @@ import { terrainHeight, footprint, clampToWorld } from './world.js';
 // The third boss: Mama Cat, the kittens' mother. She only wants to play, so she is never
 // hurt. She stalks the lizard in a closing circle, swipes a paw at it up close and
 // pounces from further off. A pounce that misses leaves her flopped on her side, and a
-// dropped tail keeps her busy: those are the moments to land on her back. Six landings
+// dropped tail keeps her busy: those are the moments to land on her back. Ten landings
 // and she curls up asleep. Like the other bosses she is never a solid collider: main.js
 // acts on the events update() reports.
 export const CAT = {
-  HEALTH: 6,
+  HEALTH: 10,
   STALK: 3.2, CIRCLE_R: 7,          // stalking speed; how far out she starts to circle
   SWIPE_RANGE: 4.5, SWIPE_REACH: 5, SWIPE_ARC: 1.0, // starts a swipe this close; the paw reaches this far, this wide (radians each side)
   SWIPE_WINDUP: 0.6, SWIPE_TIME: 0.25, SWIPE_CLEAR: 0.6, SWIPE_REST: 0.8, // SWIPE_CLEAR: a jump this high clears the paw

@@ -24,7 +24,7 @@ export const PEBBLES = [
 ];
 
 export const BOSS = {
-  kind: 'cat', ...CAT_START, health: 6,
+  kind: 'cat', ...CAT_START, health: 10,
   scale: 6.5,            // nose to rump, in lizard-world units (the lizard is 1.6)
   emergeFrom: 9,         // she drops in over the fence
   sleeps: true,          // beaten = fast asleep, still there

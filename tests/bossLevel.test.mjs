@@ -49,9 +49,9 @@ test('falcon level: ten pebbles spread round the shops, low enough to reach from
 });
 
 import { PEBBLES as CAT_PEBBLES, CAT_START, BOSS as CAT_BOSS } from '../src/levels/cat.js';
-test('cat level: the boss is Mama Cat, six hits, with nothing to shoot', () => {
+test('cat level: the boss is Mama Cat, ten hits, with nothing to shoot', () => {
   assert.equal(CAT_BOSS.kind, 'cat');
-  assert.equal(CAT_BOSS.health, 6);
+  assert.equal(CAT_BOSS.health, 10);
   assert.equal(CAT_BOSS.text.name, 'Mama Cat');
   assert.equal('shotColor' in CAT_BOSS, false);
   assert.equal(CAT_BOSS.tune?.WEB_TIME, undefined);

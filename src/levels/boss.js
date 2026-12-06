@@ -118,7 +118,7 @@ export async function build(scene) {
     spawn: { x: 0, z: -32, yaw: 0 },
     enemies: { kind: 'tarantula', count: 0 }, // no small ones (a level that says nothing gets six)
     boss: { // under the sand until the tenth pebble
-      x: 0, z: 0, health: 6, scale: 5, hidden: true,
+      x: 0, z: 0, health: 10, scale: 5, hidden: true,
       text: {
         name: 'Giant Tarantula',
         wake: 'The ground is shaking…',

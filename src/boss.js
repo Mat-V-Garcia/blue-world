@@ -6,7 +6,7 @@ import { terrainHeight, footprint, clampToWorld } from './world.js';
 // are stuck in the sand after a missed lunge. It is never a solid collider: main.js acts
 // on the events update() reports.
 export const BOSS = {
-  HEALTH: 6, WALK: 3.5, LUNGE_RANGE: 14, LUNGE_TRAVEL: 22, LUNGE_SPEED: 20, OVERSHOOT: 3,
+  HEALTH: 10, WALK: 3.5, LUNGE_RANGE: 14, LUNGE_TRAVEL: 22, LUNGE_SPEED: 20, OVERSHOOT: 3,
   WINDUP: 0.8, STUCK_MAX: 2.2, STUCK_MIN: 1.6, RECOVER: 1.5,
   BODY_R: 2.2,          // touch / landing radius
   BACK_UP: 2.3,         // back height when standing (the model at scale 5 is 2.34 tall)

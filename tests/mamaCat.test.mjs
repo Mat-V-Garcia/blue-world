@@ -222,7 +222,7 @@ test('sleepy: below half health she yawns, and a missed pounce is followed by a 
 });
 test('not sleepy at exactly half health: no yawn, one pounce', () => {
   const p = liz(0, 10), b = make(p);
-  b.health = 3;
+  b.health = CAT.HEALTH / 2;
   assert.equal(b.update(DT, p, true).windupNow, 'pounce');
   away(p);
   until(b, p, (e) => { assert.equal(e.yawnNow, false); return e.stuckNow; }, 3);
@@ -238,14 +238,14 @@ test('flop lasts 2.0 s at every health', () => {
     assert.notEqual(b.state, 'flop', `health ${h}`);
   }
 });
-test('sixth hit: asleep where she is, still in view, ring hidden', () => {
+test('tenth hit: asleep where she is, still in view, ring hidden', () => {
   const p = liz(0, 10), b = make(p);
   let last;
-  for (let n = 0; n < 6; n++) {
+  for (let n = 0; n < CAT.HEALTH; n++) {
     flopHer(b, p);
     last = land(b, p);
     assert.equal(last.hit, true, `hit ${n + 1}`);
-    assert.equal(last.defeated, n === 5);
+    assert.equal(last.defeated, n === CAT.HEALTH - 1);
   }
   assert.equal(b.health, 0);
   assert.equal(b.state, 'defeated');
@@ -302,7 +302,7 @@ test('tail: ignored when out of range, hidden, in the air, flopped, shaking off,
   assert.equal(b.baitWith(tailAt(1, 1)), false); assert.equal(b.state, 'flop');
   land(b, p);
   assert.equal(b.baitWith(tailAt(1, 1)), false); assert.equal(b.state, 'recover');
-  for (let n = 0; n < 5; n++) { flopHer(b, p); land(b, p); }
+  for (let n = 0; n < CAT.HEALTH - 1; n++) { flopHer(b, p); land(b, p); }
   assert.equal(b.state, 'defeated');
   assert.equal(b.baitWith(tailAt(1, 1)), false); assert.equal(b.state, 'defeated');
 });
@@ -487,12 +487,12 @@ test('walking into her while she is down, or standing on her, is still not a hit
   const [b, p] = flopped();
   assert.equal(at(b, p, 1, 0, 0, true).hit, false);
   assert.equal(at(b, p, 1, 1.0, 0, true).hit, false);
-  assert.equal(b.health, 6);
+  assert.equal(b.health, CAT.HEALTH);
 });
 test('one jump is one hit: she gets up at once', () => {
   const [b, p] = flopped();
   assert.equal(at(b, p, 1, 0.5, 6).hit, true);
   assert.equal(b.state, 'recover');
   assert.equal(at(b, p, 1, 0.9, -3).hit, false);
-  assert.equal(b.health, 5);
+  assert.equal(b.health, CAT.HEALTH - 1);
 });

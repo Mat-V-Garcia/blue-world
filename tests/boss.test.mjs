@@ -58,7 +58,7 @@ test('landing on its back while stuck takes 1 health and frees it', () => {
   p.pos.set(b.pos.x, 0.9, b.pos.z); p.velY = -3;
   const e = b.update(1 / 60, p, true);
   assert.equal(e.hit, true);
-  assert.equal(b.health, 5);
+  assert.equal(b.health, BOSS.HEALTH - 1);
   assert.equal(b.state, 'recover');
   assert.equal(b.update(1 / 60, p, true).hit, false);   // not twice
 });
@@ -72,11 +72,11 @@ test('walking into it while stuck is harmless', () => {
 test('landing on its back when it is not stuck only bounces', () => {
   const b = make(), p = liz(0, 0, BOSS.BACK_UP, -3);
   const e = b.update(1 / 60, p, true);
-  assert.equal(e.bounced, true); assert.equal(b.health, 6); assert.equal(e.caught, null);
+  assert.equal(e.bounced, true); assert.equal(b.health, BOSS.HEALTH); assert.equal(e.caught, null);
 });
-test('stuck time shrinks to 1.6 s at 1 health; the sixth hit defeats it', () => {
+test('stuck time shrinks to 1.6 s at 1 health; the tenth hit defeats it', () => {
   const b = make(), p = liz(0, 10);
-  for (let n = 6; n > 1; n--) {
+  for (let n = BOSS.HEALTH; n > 1; n--) {
     stick(b, p); p.pos.set(b.pos.x, 0.9, b.pos.z); p.velY = -3;
     b.update(1 / 60, p, true);
     p.pos.set(b.pos.x, 0, b.pos.z + 10); p.velY = 0;
@@ -150,7 +150,7 @@ test('tail bait is ignored when too far, or while stuck, recovering or lunging',
 });
 test('below half health wind-ups are 25% shorter', () => {
   const b = make(), p = liz(0, 10);
-  for (let n = 0; n < 4; n++) {
+  for (let n = 0; n < BOSS.HEALTH - 2; n++) {
     stick(b, p); p.pos.set(b.pos.x, 0.9, b.pos.z); p.velY = -3; b.update(1 / 60, p, true);
     p.pos.set(b.pos.x, 0, b.pos.z + (b.pos.z > 0 ? -10 : 10)); p.velY = 0; // back toward the middle, clear of the wall
     until(b, p, (_e, bb) => bb.state !== 'recover');
@@ -164,7 +164,7 @@ test('reset restores full health, the start spot and clears webs', () => {
   const b = make(), p = liz(0, 30);
   until(b, p, (e) => e.shotNow);
   b.reset();
-  assert.equal(b.health, 6); assert.equal(b.webs.length, 0);
+  assert.equal(b.health, BOSS.HEALTH); assert.equal(b.webs.length, 0);
   assert.equal(b.state, 'approach'); assert.deepEqual([b.pos.x, b.pos.z], [0, 0]);
 });
 

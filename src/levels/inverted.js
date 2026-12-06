@@ -10,9 +10,9 @@ import { CAT } from '../mamaCat.js';
 // Small enemies (tarantulas, pigeons, kittens): quicker, sharper-eyed, and more of them.
 export const SMALL = { speed: 1.25, notice: 1.25, extra: 2 };
 
-// Bosses take this many more landings to beat (6 becomes 8)...
-export const EXTRA_HEALTH = 2;
-// ...and each of their own numbers is multiplied by the factor here. Above 1 is faster or
+// Bosses take this many more landings to beat: none, every boss takes ten. They are harder another way:
+export const EXTRA_HEALTH = 0;
+// each of their own numbers is multiplied by the factor here. Above 1 is faster or
 // further; below 1 is a shorter wait: less warning before an attack, and less time to
 // jump on their back afterwards.
 export const FACTORS = {
@@ -58,7 +58,7 @@ export function harderEnemies(e = { kind: 'tarantula' }) {
   };
 }
 
-// A level's `boss` config, made harder: more health, and `tune` overrides for its numbers.
+// A level's `boss` config, made harder: `tune` overrides for its numbers.
 // The factors apply to the boss's standard numbers, not to the regular level's own `tune`:
 // easing a regular boss does not ease its inverted twin.
 export function harderBoss(boss) {

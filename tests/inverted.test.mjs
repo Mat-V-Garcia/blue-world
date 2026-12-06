@@ -31,26 +31,27 @@ test('enemies that can be beaten stay slower than a walking lizard; kittens stay
   assert.ok(harderEnemies({ kind: 'kitten', chaseSpeed: 6 }).chaseSpeed < SPRINT);
 });
 
-test('every boss takes two more hits, moves faster and gives a shorter opening', () => {
-  const t = harderBoss({ x: 0, z: 0, health: 6 });
-  assert.equal(t.health, 6 + EXTRA_HEALTH);
+test('every boss still takes ten hits, but moves faster and gives a shorter opening', () => {
+  const t = harderBoss({ x: 0, z: 0, health: 10 });
+  assert.equal(EXTRA_HEALTH, 0);
+  assert.equal(t.health, 10);
   assert.ok(t.tune.WALK > BOSS.WALK && t.tune.LUNGE_SPEED > BOSS.LUNGE_SPEED);
   assert.ok(t.tune.STUCK_MAX < BOSS.STUCK_MAX && t.tune.STUCK_MIN < BOSS.STUCK_MIN && t.tune.WINDUP < BOSS.WINDUP);
 
-  const f = harderBoss({ kind: 'falcon', health: 6 });
-  assert.equal(f.health, 8);
+  const f = harderBoss({ kind: 'falcon', health: 10 });
+  assert.equal(f.health, 10);
   assert.ok(f.tune.DIVE_SPEED > FALCON.DIVE_SPEED && f.tune.STUCK_MAX < FALCON.STUCK_MAX && f.tune.WINDUP < FALCON.WINDUP);
   assert.equal(f.tune.RINGS, 3);  // it strikes three rings in turn
   assert.equal(FALCON.RINGS, 1);  // the regular falcon dives once, at the lizard
 
   const c = harderBoss(CAT_BOSS);
-  assert.equal(c.health, 8);
+  assert.equal(c.health, 10);
   assert.ok(c.tune.STALK > CAT.STALK && c.tune.FLOP < CAT.FLOP && c.tune.PLAY < CAT.PLAY && c.tune.CROUCH < CAT.CROUCH);
   // the regular Mama Cat is a little gentler than standard, and that easing does not
   // carry over: the inverted one is built from her standard numbers
   assert.ok(CAT_BOSS.tune.STALK < CAT.STALK && CAT_BOSS.tune.FLOP > CAT.FLOP && CAT_BOSS.tune.CROUCH > CAT.CROUCH);
-  assert.equal(CAT_BOSS.health, 6);
-  assert.deepEqual(c.tune, harderBoss({ kind: 'cat', health: 6 }).tune);
+  assert.equal(CAT_BOSS.health, 10);
+  assert.deepEqual(c.tune, harderBoss({ kind: 'cat', health: 10 }).tune);
   assert.equal(c.tune.STALK, 3.84);
   assert.equal(c.tune.FLOP, 1.5);
   assert.equal(c.tune.DOUBLE, true); // she pounces twice from the start
@@ -73,5 +74,5 @@ test('harder() changes only the enemies and the boss', () => {
   assert.equal(h.update, update);
   assert.equal(h.enemies.count, 7);
   assert.equal('boss' in h, false);
-  assert.equal(harder({ ...world, boss: { kind: 'cat', health: 6 } }).boss.health, 8);
+  assert.equal(harder({ ...world, boss: { kind: 'cat', health: 10 } }).boss.health, 10);
 });

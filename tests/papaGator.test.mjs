@@ -107,7 +107,7 @@ test('if nobody lands on him he gets up and calls the same family again', () => 
   assert.deepEqual(family.sent, [10, 10]);
 });
 
-test('twelve landings beat him (twice an ordinary boss), ten babies every round', () => {
+test('ten landings beat him, ten babies every round', () => {
   const { papa, family } = setup();
   const p = lizard(0, -25);
   wake(papa, p);
@@ -124,8 +124,8 @@ test('twelve landings beat him (twice an ordinary boss), ten babies every round'
   }
   assert.ok(last.defeated);
   assert.equal(papa.state, 'defeated');
-  assert.equal(PAPA.HEALTH, 12);
-  assert.deepEqual(family.sent, Array(12).fill(10));
+  assert.equal(PAPA.HEALTH, 10);
+  assert.deepEqual(family.sent, Array(10).fill(10));
   // beaten, he is harmless
   p.pos.set(papa.pos.x + 1, 0, papa.pos.z);
   assert.equal(run(papa, p, () => false, 3).some((e) => e.caught), false);
@@ -342,9 +342,9 @@ test('his babies wait to be called, can be beaten and scared, and are slower tha
   assert.ok(BABIES.chaseSpeed < WALK * 0.7);
 });
 
-test('the level: Papa Gator, twelve rounds, an ending, and his own intro', () => {
+test('the level: Papa Gator, ten rounds, an ending, and his own intro', () => {
   assert.equal(BOSS.kind, 'papa');
-  assert.equal(BOSS.health, 12);
+  assert.equal(BOSS.health, 10);
   assert.equal(BOSS.text.name, 'Papa Gator');
   assert.equal(BOSS.text.winTitle, 'The End');
   assert.match(BOSS.text.winMsg, /Thank you for playing/);

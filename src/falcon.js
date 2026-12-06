@@ -8,7 +8,7 @@ import { terrainHeight, footprint, clampToWorld } from './world.js';
 // it recovers too fast to be an easy hit). Like the tarantula it is never a solid
 // collider: main.js acts on the events update() reports.
 export const FALCON = {
-  HEALTH: 6, FLY: 14, ALT: 11, ORBIT_R: 9, ORBIT_SPIN: 0.9,
+  HEALTH: 10, FLY: 14, ALT: 11, ORBIT_R: 9, ORBIT_SPIN: 0.9,
   CIRCLE_TIME: 3, WINDUP: 0.9, DIVE_SPEED: 28, CATCH_R: 1.7,
   STUCK_MAX: 2.4, STUCK_MIN: 1.7, BONK: 1.0,
   BODY_R: 1.6,          // landing radius while it is down
