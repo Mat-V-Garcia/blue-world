@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { toon, loadTexture } from '../materials.js';
 import { setGround, buildSky, rng, wobble, shapedRock } from '../world.js';
 import { greyed, buildTerrain } from './blueHills.js';
+import { fbm, rockChunk } from './desertProps.js';
+import { groundKind, bladeTuft, wildflower, blueTree, TREE_H, facets, lichenStone, burrow, upright } from './blueProps.js';
 
 // The final boss — Papa Gator, the baby alligator lizards' dad. The fight happens in the
 // Hollow: a round, flat, blue-grass dip in the blue hills with a ring of tall standing
@@ -88,69 +90,114 @@ export async function build(scene) {
   scene.add(buildTerrain(greyed(grassTex, 44, 0.4), terrainHeight));
 
   const colliders = [], solids = [];
-  const rockGrey = greyed(rockTex, 1);
+  const rockGrey = greyed(rockTex, 1, 0.35); // soft: the picture's sandstone bands would look like stripes
+  const rockMat = (color, map = rockGrey) => toon(color, { map, vertexColors: true });
   const rand = rng(14);
+  const detail = rng(114); // looks only: the layout below keeps using `rand`, so nothing moves
 
-  // The standing stones: tall, a little narrower at the top, flat enough to stand on
+  // The standing stones: tall split stones, a little narrower at the top, flat enough to
+  // stand on, rain-grooved and lichen-spotted. Split faces and grooves only take stone
+  // away, so none is wider than it was.
+  const stoneMat = rockMat(0x6280c4, upright(rockGrey));
   for (const [i, s] of STONES.entries()) {
     const base = terrainHeight(s.x, s.z) - 0.5, H = s.h + 0.5;
-    const wob = wobble(50 + i * 1.7, 0.1);
-    const rAt = (y, a) => s.r * (1 - 0.25 * Math.min(1, Math.max(0, y / H))) * wob(a);
-    const mesh = new THREE.Mesh(shapedRock(rAt, 0, H, [0, 0.3, 0.6, 0.85, 1], 14, true), toon(0xa9bde6, { map: rockGrey }));
+    const wob = wobble(50 + i * 1.7, 0.1), cut = facets(150 + i, 5, 0.07); // shallow: Papa Gator slides round these
+    const rAt = (y, a) => {
+      const t = Math.min(1, Math.max(0, y / H));
+      return s.r * (1 - 0.25 * t) * wob(a) * cut(a) * (1 - 0.1 * smooth(0.9, 1, t)) * (0.97 + 0.03 * Math.sin(11 * a + i * 2));
+    };
+    const n = Math.round(H * 3), rings = Array.from({ length: n }, (_, k) => k / (n - 1));
+    const mesh = new THREE.Mesh(lichenStone(shapedRock(rAt, 0, H, rings, 40, true), H, 60 + i * 3), stoneMat);
     mesh.position.set(s.x, base, s.z);
     mesh.castShadow = true; mesh.receiveShadow = true;
     scene.add(mesh); solids.push(mesh);
     colliders.push({ type: 'circle', x: s.x, z: s.z, r: s.r * 1.1, rAt: (y, a) => rAt(y - base, a), bottom: -100, top: base + H, climbable: true });
   }
 
-  // The burrows: a dark doorway under a little stone arch, only for looks (the babies pop out here)
-  const holeMat = new THREE.MeshBasicMaterial({ color: 0x0c1a33 }), archMat = toon(0x8fa8d6, { map: rockGrey });
-  for (const [x, z] of BURROWS) {
+  // The burrows, only for looks (the babies pop out here): dug into the earth, a bank of
+  // turf behind the dark mouth and the dug-out soil thrown in a fan in front of it
+  const earthMat = toon(0xffffff, { vertexColors: true }), mouthMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const burrowGeo = [1, 2, 3].map((k) => burrow(k * 19));
+  for (const [i, [x, z]] of BURROWS.entries()) {
     const g = new THREE.Group();
     g.position.set(x, terrainHeight(x, z), z);
     g.rotation.y = Math.atan2(-x, -z); // the doorway faces the middle of the hollow
-    const hole = new THREE.Mesh(new THREE.CircleGeometry(1.1, 18).rotateX(-Math.PI / 2), holeMat);
-    hole.position.y = 0.04; hole.scale.z = 0.8;
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.32, 8, 14, Math.PI), archMat);
-    arch.position.z = -0.75; arch.scale.y = 0.75; arch.castShadow = true;
-    g.add(hole, arch);
+    const { earth, mouth } = burrowGeo[i % burrowGeo.length];
+    const bank = new THREE.Mesh(earth, earthMat);
+    bank.castShadow = bank.receiveShadow = true;
+    g.add(bank, new THREE.Mesh(mouth, mouthMat));
     scene.add(g);
   }
 
   // Blue-leaved trees up on the rim, out of reach: only for looks
-  const trunkMat = toon(0xe9e2d6), leafMats = [toon(0x2f6fd0), toon(0x3d86e0), toon(0x5aa2ee)];
+  const plantMat = toon(0xffffff, { vertexColors: true });
+  const treeGeo = [1, 2, 3, 4].map((k) => blueTree(k * 29));
   for (let i = 0; i < 26; i++) {
     const a = rand() * Math.PI * 2, d = 43 + rand() * 22, h = 5 + rand() * 4;
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
-    const g = new THREE.Group();
-    g.position.set(x, terrainHeight(x, z) - 0.2, z);
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, h * 0.55, 8), trunkMat);
-    trunk.position.y = h * 0.275;
-    g.add(trunk);
-    for (let k = 0; k < 3; k++) {
-      const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(h * (0.3 - k * 0.05), 1), leafMats[(k + i) % 3]);
-      leaf.position.set((rand() - 0.5) * 0.5, h * (0.55 + k * 0.17), (rand() - 0.5) * 0.5);
-      leaf.scale.y = 0.85;
-      g.add(leaf);
-    }
-    scene.add(g);
+    const tree = new THREE.Mesh(treeGeo[i % treeGeo.length], plantMat);
+    tree.position.set(x, terrainHeight(x, z) - 0.2, z);
+    tree.rotation.y = detail() * Math.PI * 2;
+    tree.scale.setScalar(h / TREE_H);
+    for (let k = 0; k < 6; k++) rand(); // (the old three-ball crown drew 6 numbers here; keeps the clouds in their places)
+    scene.add(tree);
   }
+  // (the old dotted flowers drew 880 numbers here; keeps the clouds below in their places)
+  for (let k = 0; k < 880; k++) rand();
 
-  // Little flowers, only for looks
-  const flowers = (color, count) => {
-    const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.06, 0), toon(color), count);
-    const m = new THREE.Matrix4();
-    for (let i = 0; i < count; i++) {
-      const a = rand() * Math.PI * 2, d = 4 + rand() * 40;
-      const x = Math.cos(a) * d, z = Math.sin(a) * d;
-      m.makeTranslation(x, terrainHeight(x, z) + 0.05, z);
-      mesh.setMatrixAt(i, m);
+  // ---------- The meadow (looks only: nothing here can be bumped into) ----------
+  // Blue grass tufts all over the hollow floor and up the banks, wildflowers in drifts,
+  // loose stones round the foot of each standing stone. Kept off the burrows' spoil, and
+  // the long grass is kept back from where Papa Gator lies.
+  {
+    const free = (x, z) => STONES.every((s) => Math.hypot(s.x - x, s.z - z) > s.r * 1.05)
+      && BURROWS.every(([bx, bz]) => Math.hypot(bx - x, bz - z) > 2.6);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
+    const batch = (geo, mat, spots) => {
+      if (!spots.length) return;
+      const mesh = new THREE.InstancedMesh(geo, mat, spots.length);
+      for (const [i, p] of spots.entries()) {
+        q.setFromEuler(e.set(p.tilt ?? 0, detail() * Math.PI * 2, 0));
+        m.compose(v.set(p.x, terrainHeight(p.x, p.z) + (p.lift ?? -0.02), p.z), q, sc.set(p.s, p.s * (p.flat ?? 1), p.s));
+        mesh.setMatrixAt(i, m);
+        mesh.setColorAt(i, col.setRGB(p.c[0], p.c[1], p.c[2]));
+      }
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+    };
+    const spot = (d0, d1) => { const a = detail() * Math.PI * 2, d = d0 + Math.sqrt(detail()) * (d1 - d0); return [Math.cos(a) * d, Math.sin(a) * d]; };
+    const grassMat = toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide });
+    const short = [], tall = [];
+    for (let tries = 0; short.length + tall.length < 3000 && tries < 15000; tries++) {
+      const [x, z] = spot(1, 52);
+      if (!free(x, z)) continue;
+      const g = groundKind(terrainHeight, x, z);
+      if (g.bare > 0.5 && detail() < 0.8) continue;
+      const k = 0.92 + detail() * 0.16, c = [k, k, k];
+      // long grass in the lush patches and along the foot of the banks
+      const d = Math.hypot(x, z);
+      if (d > 10 && (g.lush > 0.3 || d > 30) && detail() < 0.4 && tall.length < 600) tall.push({ x, z, s: 0.9 + detail() * 0.6, c });
+      else short.push({ x, z, s: 0.8 + detail() * 0.7, c });
     }
-    mesh.instanceMatrix.needsUpdate = true;
-    scene.add(mesh);
-  };
-  flowers(0xffffff, 260);
-  flowers(0xffe27a, 180);
+    batch(bladeTuft(5, { blades: 8, tall: 0.4, simple: true }), grassMat, short);
+    batch(bladeTuft(9, { blades: 11, tall: 0.75 }), grassMat, tall);
+    for (const [n, kind, count] of [[0, 'daisy', 260], [1, 'buttercup', 200], [2, 'clover', 180], [3, 'violet', 120]]) {
+      const spots = [];
+      for (let tries = 0; spots.length < count && tries < count * 12; tries++) {
+        const [x, z] = spot(2, 46);
+        if (!free(x, z) || fbm(x * 0.06 + n * 31, z * 0.06 + n * 17, 3) < 0.5 + detail() * 0.12) continue;
+        const k = 0.9 + detail() * 0.15;
+        spots.push({ x, z, s: 1 + detail() * 0.8, c: [k, k, k] });
+      }
+      batch(wildflower(kind, 3 + n), grassMat, spots);
+    }
+    const stones = [];
+    for (const s of STONES) for (let i = 0; i < 24; i++) {
+      const a = detail() * Math.PI * 2, d = s.r * (1.0 + detail() ** 2 * 0.8);
+      stones.push({ x: s.x + Math.cos(a) * d, z: s.z + Math.sin(a) * d, s: 0.06 + detail() ** 2 * 0.16, flat: 0.7, lift: 0, tilt: detail(), c: [0.75, 0.8, 0.92] });
+    }
+    batch(lichenStone(rockChunk(41, 1).translate(0, 1, 0), 2, 41).translate(0, -1, 0), rockMat(0x6c86c4), stones);
+  }
 
   // Slow white clouds
   const clouds = [];
