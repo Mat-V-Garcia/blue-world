@@ -3,6 +3,7 @@ import { BOSS } from '../boss.js';
 import { FALCON } from '../falcon.js';
 import { CAT } from '../mamaCat.js';
 import { PAPA } from '../papaGator.js';
+import { LOVE } from '../loveBugs.js';
 
 // The difficulty levels, chosen on the title screen and used for every level.
 // Everything a difficulty changes is in this one file. main.js runs a level's world
@@ -21,8 +22,9 @@ import { PAPA } from '../papaGator.js';
 //   health: a boss's landings to beat it, multiplied (ten becomes six).
 //   boss:   each boss's own numbers, multiplied. Below 1 is slower; above 1 is a longer
 //           wait: more warning before an attack, more time to jump on its back afterwards.
-//   hearts: the lizard's own rules, multiplied: how long it is safe after a hit, how long
-//           before the life bar starts to refill, and how long each refill takes.
+//   hearts: the lizard's own rules. `safe`: how long it is safe after a hit, multiplied.
+//           `bugLife`: how much life one love bug gives back (hitting an enemy brings
+//           one out: see ../loveBugs.js). `bugStay`: seconds it stays out before it disappears.
 export const DIFFICULTIES = {
   beginner: {
     label: 'Beginner', note: 'Slower enemies, gentler bosses',
@@ -51,7 +53,7 @@ export const DIFFICULTIES = {
         WAVES: 0.6, // six babies a round instead of ten
       },
     },
-    hearts: { safe: 1.5, regenDelay: 0.5, regenEvery: 0.5 },
+    hearts: { safe: 1.5, bugLife: 2, bugStay: 10 },
   },
   normal: { label: 'Normal', note: 'The game as it was made' },
   hard: { label: 'Hard', note: 'Coming soon', soon: true },
@@ -103,9 +105,9 @@ export function bossAt(boss, id = DEFAULT) {
   return { ...boss, health: Math.max(1, Math.round((boss.health ?? base.HEALTH) * (d.health ?? 1))), tune };
 }
 
-// The lizard's own rules at this difficulty (see MAX_HEARTS and the rest in main.js).
+// The lizard's own rules at this difficulty (see MAX_HEARTS in main.js and loveRules() in ../loveBugs.js).
 export function heartsAt(id = DEFAULT) {
-  return { safe: 1, regenDelay: 1, regenEvery: 1, ...DIFFICULTIES[id]?.hearts };
+  return { safe: 1, bugLife: LOVE.LIFE, bugStay: LOVE.STAY, ...DIFFICULTIES[id]?.hearts };
 }
 
 // What a level's build() returned, with its enemies and its boss set for this difficulty.
