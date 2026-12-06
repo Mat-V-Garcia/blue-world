@@ -7,6 +7,9 @@ import { terrainHeight, footprint, clampToWorld } from './world.js';
 // stops, looks about for them and lies down flat: that is the moment to land on his back.
 // His attacks take turns: a snap of his jaws (back away, or get round his side), then a
 // sweep of his long tail right round him (jump over it), each after an open-mouthed warning.
+// A lizard his snap catches is not just bumped: he picks it up in his mouth and holds it,
+// and it loses a heart every HOLD_EVERY seconds until it bites him (papa.struggle()): then
+// he drops it and stands there a moment, surprised.
 // Twelve landings (twice an ordinary boss's six) and he does push-ups back at the lizard, which is lizard for "well
 // played". Nobody is hurt. Like the other bosses he is never a solid collider: main.js
 // acts on the events update() reports.
@@ -22,6 +25,9 @@ export const PAPA = {
   // off the ground (a jump is 1.3 high and lasts 0.68 s) or beyond its tip.
   SWEEP_RANGE: 6.5, SWEEP_WINDUP: 0.9, CROSS_SWEEP_WINDUP: 0.75, SWEEP_TIME: 0.8, SWEEP_REST: 1.2,
   TAIL_IN: 2.3, TAIL_OUT: 8, TAIL_ARC: 0.22, TAIL_HIGH: 0.7,
+  HOLD_EVERY: 1,                     // held in his mouth: a heart goes this often (the first after this long)
+  HOLD_FWD: 3, HOLD_UP: 1.6,         // where his mouth is, from his middle (a model with mouth() says exactly)
+  DROP_REST: 1.8,                    // bitten, he drops the lizard and stands still this long
   CALL: 1.1,                         // the bellow before the babies come out
   MIN_WAVE: 1.5,                     // he never flusters sooner than this after calling
   FLUSTER: 3.5, RECOVER: 1.5, EMERGE: 1.6,
@@ -37,8 +43,8 @@ export const PAPA = {
 };
 const REST = 1.0; // stands still this long after catching the lizard
 
-// makeModel(): { root, update(dt, speed, state, { look, rear, sweepDir }), rears? }, 1 unit long, facing +Z,
-// standing over the middle of his body.
+// makeModel(): { root, update(dt, speed, state, { look, rear, sweepDir }), rears?, mouth?(v) }, 1 unit long,
+// facing +Z, standing over the middle of his body. mouth(v) sets v to where his mouth is in the world.
 // cfg: { x, z, health?, scale?, tune? (overrides for PAPA),
 //        family?: { send(n) -> how many came, out() -> how many are still after the lizard } }
 export function createPapaGator(scene, colliders, makeModel, cfg = {}) {
@@ -69,7 +75,10 @@ export function createPapaGator(scene, colliders, makeModel, cfg = {}) {
   const papa = {
     pos: new THREE.Vector3(), yaw: 0, health: 0, maxHealth: cfg.health ?? P.HEALTH,
     state: 'hidden', bodyR: P.BODY_R, rig, wave: 0, // wave: babies called this round
+    held: null, // while he has the lizard in his mouth: where it is
   };
+  const mouth = new THREE.Vector3();
+  let holdT = 0, bitten = false;
   let timer = 0, rest = 0, speed = 0, waveT = 0, grace = 0, aim = 0, slide = 1, clock = 0;
   let sweepNext = false, sweepDir = 1, spun = 0; // his attacks take turns: snap, sweep, snap...
   let pose = { sy: 1, pitch: 0, fwd: 0 };
@@ -110,6 +119,7 @@ export function createPapaGator(scene, colliders, makeModel, cfg = {}) {
     papa.pos.set(sx, terrainHeight(sx, sz), sz);
     papa.yaw = cfg.yaw ?? 0; papa.health = papa.maxHealth; papa.state = 'hidden'; papa.wave = 0;
     timer = 0; rest = 0; speed = 0; waveT = 0; grace = 0; slide = 1; sweepNext = false; sweepDir = 1; spun = 0;
+    papa.held = null; holdT = 0; bitten = false;
     pose = { sy: 0.72, pitch: 0, fwd: 0 };
     rig.visible = true; // asleep in the middle of the hollow, in plain sight
   }
@@ -124,9 +134,15 @@ export function createPapaGator(scene, colliders, makeModel, cfg = {}) {
   };
   // He is too old to fall for the tail trick (his babies are not).
   papa.baitWith = () => false;
+  // The lizard bites. In his mouth that is the way out: true if he was holding it.
+  papa.struggle = () => {
+    if (papa.state !== 'hold') return false;
+    bitten = true;
+    return true;
+  };
 
   papa.update = (dt, player, canHurt) => {
-    const ev = { caught: null, hit: false, bounced: false, defeated: false, stuckNow: false, windupNow: null, callNow: 0 };
+    const ev = { caught: null, hit: false, bounced: false, defeated: false, stuckNow: false, windupNow: null, callNow: 0, grabbed: false, chomped: false, freed: false };
     const px = player.pos.x, pz = player.pos.z;
     const dx = px - papa.pos.x, dz = pz - papa.pos.z, d = Math.hypot(dx, dz) || 1e-6;
     const high = heightOver(player), facing = Math.atan2(dx, dz);
@@ -184,10 +200,21 @@ export function createPapaGator(scene, colliders, makeModel, cfg = {}) {
     } else if (papa.state === 'snap') {
       let a = facing - papa.yaw;
       a = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
-      if (canHurt && d <= P.SNAP_REACH && a <= P.SNAP_ARC && high < P.REACH_UP) { ev.caught = papa.pos.clone(); stomp(REST); }
-      else {
+      if (canHurt && d <= P.SNAP_REACH && a <= P.SNAP_ARC && high < P.REACH_UP) {
+        // got it: he picks the lizard up in his mouth
+        papa.state = 'hold'; holdT = 0; bitten = false; ev.grabbed = true;
+      } else {
         timer -= dt;
         if (timer <= 0) stomp(P.SNAP_REST);
+      }
+    } else if (papa.state === 'hold') {
+      if (bitten) {
+        // ouch! He lets go: the lizard drops in front of him, and he stands there surprised
+        bitten = false; ev.freed = true; grace = 1;
+        stomp(P.DROP_REST);
+      } else {
+        holdT += dt;
+        if (holdT >= P.HOLD_EVERY) { holdT -= P.HOLD_EVERY; ev.chomped = true; }
       }
     } else if (papa.state === 'sweepWind') {
       // mouth open, tail coiled to one side: time to get ready to jump (or to run out of reach)
@@ -223,7 +250,8 @@ export function createPapaGator(scene, colliders, makeModel, cfg = {}) {
 
     // --- the lizard touching him or landing on him ---
     const s = papa.state;
-    const onFeet = s === 'stomp' || s === 'snapWind' || s === 'snap' || s === 'call' || s === 'sweepWind' || s === 'sweep';
+    const holding = s === 'hold' || ev.freed;
+    const onFeet = !holding && (s === 'stomp' || s === 'snapWind' || s === 'snap' || s === 'call' || s === 'sweepWind' || s === 'sweep');
     const airborne = player.velY < 0 || (player.onGround === false && player.velY > 0);
     if (!ev.caught && !ev.bounced) {
       if (s === 'fluster' && d < P.HIT_R) {
@@ -247,6 +275,7 @@ export function createPapaGator(scene, colliders, makeModel, cfg = {}) {
         : now === 'call' || now === 'emerge' ? { sy: 1, pitch: 0.28, fwd: 0 }
           : now === 'snapWind' ? { sy: 1, pitch: 0.2, fwd: -0.7 }
             : now === 'sweepWind' ? { sy: 0.85, pitch: 0.1, fwd: 0 }
+            : now === 'hold' ? { sy: 1, pitch: 0.22, fwd: 0 }
             : now === 'snap' ? { sy: 0.9, pitch: -0.05, fwd: 1.3 }
               : { sy: 1, pitch: 0, fwd: 0 };
     const k = Math.min(1, dt * (now === 'snap' ? 22 : 7));
@@ -269,6 +298,14 @@ export function createPapaGator(scene, colliders, makeModel, cfg = {}) {
     });
     const look = Math.atan2(Math.sin(facing - papa.yaw), Math.cos(facing - papa.yaw));
     v.update(dt, speed / 2.5, now, { look, pace: speed, rear, sweepDir });
+    // the lizard in his mouth goes where his mouth goes
+    if (now === 'hold' || ev.freed) {
+      if (v.mouth) { rig.updateMatrixWorld(true); v.mouth(mouth); }
+      else mouth.set(papa.pos.x + Math.sin(papa.yaw) * P.HOLD_FWD, papa.pos.y + P.HOLD_UP, papa.pos.z + Math.cos(papa.yaw) * P.HOLD_FWD);
+      player.pos.copy(mouth); player.velY = 0;
+      if (now === 'hold' && 'yaw' in player) player.yaw = papa.yaw + Math.PI / 2; // it lies across his jaws
+      papa.held = now === 'hold' ? mouth : null;
+    } else papa.held = null;
     return ev;
   };
   return papa;

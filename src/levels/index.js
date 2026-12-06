@@ -113,8 +113,8 @@ const FINALE = [
     intro: "In a quiet hollow in the blue hills, the baby alligator lizards' enormous dad is fast asleep, with ten golden pebbles scattered all round him. He is not mean, but he is very big, and the last pebble will wake him. Then the whole family comes out to play!",
     title: '/assets/title-papa.jpg',
     hint: 'Collect the 10 pebbles to wake Papa Gator · Send his babies home: jump on them, bite (F) or push-ups (E) · Then jump on his back while he looks for them',
-    help: 'Collect all ten pebbles and Papa Gator wakes up · He calls his babies: send every one home by jumping on it, biting it (F) or scaring it with push-ups (E) · Back away when he opens his jaws to snap, and jump over his tail when he sweeps it round · When the last baby is home he lies down to look for them: jump on his back · Q drops your tail to keep the babies busy',
-    helpTouch: 'Collect all ten pebbles and Papa Gator wakes up · He calls his babies: Jump on them, tap Bite, or 💪 to scare them home · Back away from his open jaws, and Jump over his tail when he sweeps it · When the last baby is home he lies down: Jump onto his back · Tail keeps the babies busy',
+    help: 'Collect all ten pebbles and Papa Gator wakes up · He calls his babies: send every one home by jumping on it, biting it (F) or scaring it with push-ups (E) · Back away when he opens his jaws to snap (if he catches you, bite with F to get free), and jump over his tail when he sweeps it round · When the last baby is home he lies down to look for them: jump on his back · Q drops your tail to keep the babies busy',
+    helpTouch: 'Collect all ten pebbles and Papa Gator wakes up · He calls his babies: Jump on them, tap Bite, or 💪 to scare them home · Back away from his open jaws (caught? tap Bite to get free), and Jump over his tail when he sweeps it · When the last baby is home he lies down: Jump onto his back · Tail keeps the babies busy',
     load: () => import('./papaGator.js'),
   },
 ];

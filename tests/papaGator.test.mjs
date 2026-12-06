@@ -143,9 +143,64 @@ test('his snap is warned of, catches a lizard that stays in front, and misses on
     assert.equal(wind.at(-1).windupNow, 'snap');
     assert.ok(PAPA.SNAP_WINDUP >= 0.6 && PAPA.CROSS_WINDUP >= 0.5); // long enough to see on a phone
     if (escape) p.pos.z -= WALK * PAPA.SNAP_WINDUP; // walk straight back for the length of the warning
-    const seen = run(papa, p, () => papa.state === 'stomp', 3);
-    assert.equal(seen.some((e) => e.caught), !escape);
+    const seen = run(papa, p, () => papa.state === 'stomp' || papa.state === 'hold', 3);
+    assert.equal(seen.some((e) => e.grabbed), !escape); // caught: he picks the lizard up in his mouth
+    assert.equal(papa.state, escape ? 'stomp' : 'hold');
   }
+});
+
+// a lizard his snap has just caught
+function grabbed() {
+  const { papa } = setup();
+  const p = lizard(0, -25);
+  wake(papa, p);
+  p.pos.set(papa.pos.x, 0, papa.pos.z - 4);
+  run(papa, p, () => papa.state === 'snapWind', 4, false);
+  run(papa, p, () => papa.state === 'hold', 3);
+  assert.equal(papa.state, 'hold');
+  return { papa, p };
+}
+
+test('caught, the lizard is held in his mouth and loses a heart every second, safe moment or not', () => {
+  const { papa, p } = grabbed();
+  const seen = run(papa, p, () => false, PAPA.HOLD_EVERY * 5 + 0.5, false); // (not "can be hurt": he has it already)
+  assert.equal(papa.state, 'hold');                                  // he never lets go by himself
+  assert.equal(seen.filter((e) => e.chomped).length, 5);            // five hearts: all of them
+  assert.equal(seen.some((e) => e.caught), false);                  // held, not knocked away
+  // it is in his mouth: up off the ground, in front of his middle, and it stays there
+  assert.ok(papa.held);
+  assert.ok(p.pos.y > 1 && Math.hypot(p.pos.x - papa.pos.x, p.pos.z - papa.pos.z) > 2);
+  p.pos.set(20, 0, 20);                                              // it cannot run off
+  papa.update(1 / 60, p, true);
+  assert.ok(Math.hypot(p.pos.x - papa.pos.x, p.pos.z - papa.pos.z) < 4);
+});
+
+test('biting him is the way out: he drops the lizard and stands there long enough to get away', () => {
+  const { papa, p } = grabbed();
+  run(papa, p, () => false, 0.4);
+  assert.equal(papa.struggle(), true);
+  const ev = papa.update(1 / 60, p, true);
+  assert.equal(ev.freed, true);
+  assert.equal(ev.chomped, false);
+  assert.equal(papa.state, 'stomp');
+  assert.equal(papa.held, null);
+  // he stands still: the lizard walks out of reach before he does anything else
+  p.pos.set(papa.pos.x, 0, papa.pos.z - 4);
+  const at = papa.pos.clone();
+  const after = run(papa, p, () => false, PAPA.DROP_REST - 0.1);
+  assert.equal(after.some((e) => e.windupNow || e.caught || e.grabbed), false);
+  assert.ok(papa.pos.distanceTo(at) < 0.01);
+  assert.ok(WALK * PAPA.DROP_REST > PAPA.TAIL_OUT - 4);             // time enough to walk clear of his tail
+  // biting him at any other time does nothing
+  assert.equal(papa.struggle(), false);
+});
+
+test('reset lets go of the lizard', () => {
+  const { papa } = grabbed();
+  papa.reset();
+  assert.equal(papa.held, null);
+  assert.equal(papa.state, 'hidden');
+  assert.equal(papa.struggle(), false);
 });
 
 test('after a snap his next attack is a tail sweep: warned of, right round him, and a jump clears it', () => {

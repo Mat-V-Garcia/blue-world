@@ -291,11 +291,12 @@ function drawHearts() {
     `<span class="heart${i < hearts ? '' : ' empty'}">♥</span>`).join('');
 }
 
-function getHurt(from) {
+// held: the lizard is in Papa Gator's mouth, so it is not knocked away or made safe
+function getHurt(from, held = false) {
   hearts--;
-  invuln = INVULN_TIME;
+  if (!held) invuln = INVULN_TIME;
   sinceHit = 0; regenT = 0;
-  player.hurt(from.x, from.z);
+  if (!held) player.hurt(from.x, from.z);
   sfx.hurt();
   drawHearts();
   const h = $('hearts');
@@ -521,6 +522,10 @@ function bossFrame(dt, playing) {
   const ev = boss.update(dt, player, playing && invuln <= 0);
   const bounce = () => { player.velY = 9; player.onGround = false; };
   if (ev.caught) getHurt(ev.caught);
+  // Papa Gator's mouth: held until the lizard bites him, a heart going every second
+  if (ev.grabbed) { sfx.hurt(); toast(world.boss.text.grabbed ?? 'Bite to get free!'); }
+  if (ev.chomped && hearts > 0) { getHurt(boss.pos, true); if (hearts > 0) toast(world.boss.text.grabbed ?? 'Bite to get free!'); }
+  if (ev.freed) { invuln = Math.max(invuln, 1.5); player.hurt(boss.pos.x, boss.pos.z); sfx.grunt(); toast(world.boss.text.freed ?? 'Run!'); }
   if (ev.webbed) { player.webbed = boss.webTime; toast(world.boss.text.webbed ?? 'Webbed!'); sfx.webbed(); }
   if (ev.hit) {
     bounce(); sfx.bossHit(); drawBoss();
@@ -625,7 +630,9 @@ function frame(dt) {
   if (touch.consumeTail()) tailPressed = true;
   const pushups = playing && (keys.KeyE || touch.state.pushups) && player.onGround && !player.climbing && Math.hypot(ix, iz) === 0;
   const wasGround = player.onGround;
-  player.update(dt, { x: ix, z: iz, sprint: keys.ShiftLeft || keys.ShiftRight || touch.state.sprint, jump: playing && jumpPressed });
+  const held = !!boss?.held; // in Papa Gator's mouth: no running or jumping, only biting
+  if (held) { ix = 0; iz = 0; }
+  player.update(dt, { x: ix, z: iz, sprint: keys.ShiftLeft || keys.ShiftRight || touch.state.sprint, jump: playing && jumpPressed && !held });
   if (jumpPressed && wasGround && !player.onGround) sfx.jump();
   jumpPressed = false;
 
@@ -636,8 +643,9 @@ function frame(dt) {
   if (playing && bitePressed && biteCD <= 0 && !player.climbing) {
     biteT = 0.001; biteCD = 0.45;
     sfx.bite();
-    const bit = tarantulas.bite(player.pos, player.yaw);
-    if (bit.defeated > 0) { sfx.stomp(); toast('Chomp!'); }
+    const bit = boss?.struggle?.() ? { defeated: 0, shrugged: 0, out: true } : tarantulas.bite(player.pos, player.yaw);
+    if (bit.out) { /* bit Papa Gator's tongue: he lets go (bossFrame says so) */ }
+    else if (bit.defeated > 0) { sfx.stomp(); toast('Chomp!'); }
     else if (bit.shrugged > 0) toast(KITTEN_HINT);
     else if (boss && boss.state !== 'defeated' && Math.hypot(boss.pos.x - player.pos.x, boss.pos.z - player.pos.z) < (boss.bodyR ?? BOSS.BODY_R) + 1.5) toast(world.boss.text.wait);
   }
@@ -664,7 +672,7 @@ function frame(dt) {
   }
 
   // ---- Tarantulas: stomp them from above, or get hurt if they touch you
-  const spiderHit = tarantulas.update(dt, player, playing && invuln <= 0 && state === 'play');
+  const spiderHit = tarantulas.update(dt, player, playing && invuln <= 0 && state === 'play' && !boss?.held); // (nobody nips a lizard in Papa Gator's mouth)
   if (spiderHit.result === 'stomp') {
     player.velY = 8.5; player.onGround = false; // bounce off
     sfx.stomp(); toast('Squish!');

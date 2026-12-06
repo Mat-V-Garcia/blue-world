@@ -71,6 +71,8 @@ export const BOSS = {
     wake: 'Uh oh. The sleeping giant is stirring…',
     call: 'He is calling his babies!',
     sweep: 'Tail sweep! Jump over it!',
+    grabbed: 'He has got you! Bite to get free!',
+    freed: 'He let go! Run!',
     stuck: 'His babies have gone home! Jump on his back!',
     wait: 'Send his babies home first!',
     winTitle: 'The End',

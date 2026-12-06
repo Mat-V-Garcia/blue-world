@@ -25,6 +25,7 @@ export const PAPA_RIG = {
   head: ['tripoHead_2', 'tripoHead_3'],
   chest: ['tripoSpine_2', 'tripoSpine_3'], // bending these lowers his chest and head to the ground
   jaw: 'tripoHead_4',
+  tongue: 'tripoHead_9', // near its tip
 };
 
 const Y = new THREE.Vector3(0, 1, 0);
@@ -105,8 +106,11 @@ export async function loadPapaGatorModel(url = '/assets/papagator.glb') {
     [...legs.map((l) => l.b), ...tail, ...head, ...chest, jaw].forEach(prep);
 
     let phase = 0, idle = Math.random() * 10, nod = 0, yawTo = 0, lie = 0, open = 0, coil = 0, chomp = 0, was = '';
+    const tongue = bones[PAPA_RIG.tongue];
     return {
       root,
+      // where his mouth is in the world (the front of his tongue): the lizard he is holding goes there
+      mouth: (v) => (tongue ? tongue.getWorldPosition(v) : root.getWorldPosition(v)),
       rears: true, // opts.rear (radians, nose up) lifts his chest and head; the boss rules need not tip him
       update(dt, speed, state, opts = {}) {
         idle += dt;
@@ -126,8 +130,9 @@ export async function loadPapaGatorModel(url = '/assets/papagator.glb') {
         tail.forEach((b, i) => pose(b, [[Y, coil + Math.sin(idle * 2 * lazy + phase - i * 0.55) * (0.05 + 0.05 * g) * lazy]]));
         // his head: up to bellow or to rear back for a snap, down asleep, swinging about
         // when he can't find his babies; otherwise it watches the lizard
-        const wantNod = state === 'call' || state === 'emerge' ? -0.3 : state === 'snapWind' ? -0.35 : state === 'snap' ? 0.25 : state === 'hidden' ? 0.2 : state === 'sweepWind' ? -0.15 : 0;
+        const wantNod = state === 'hold' ? -0.2 : state === 'call' || state === 'emerge' ? -0.3 : state === 'snapWind' ? -0.35 : state === 'snap' ? 0.25 : state === 'hidden' ? 0.2 : state === 'sweepWind' ? -0.15 : 0;
         const wantYaw = state === 'fluster' ? Math.sin(idle * 3.2) * 0.7
+          : state === 'hold' ? Math.sin(idle * 9) * 0.12 // a little shake of his head
           : state === 'hidden' || state === 'snap' ? 0 : Math.max(-0.7, Math.min(0.7, opts.look ?? 0));
         const k = Math.min(1, dt * (state === 'snap' ? 20 : 6));
         nod += (wantNod - nod) * k; yawTo += (wantYaw - yawTo) * k;
@@ -137,7 +142,8 @@ export async function loadPapaGatorModel(url = '/assets/papagator.glb') {
         if (was === 'snap' && state !== 'snap') chomp = 0.7;
         was = state;
         chomp = Math.max(0, chomp - dt);
-        const wantOpen = state === 'snapWind' ? 1 : state === 'call' || state === 'emerge' ? 0.75 : state === 'sweepWind' ? 0.85 : state === 'sweep' ? 0.4
+        const wantOpen = state === 'hold' ? 0.5 + Math.sin(idle * 9) * 0.08 // the lizard is in it
+          : state === 'snapWind' ? 1 : state === 'call' || state === 'emerge' ? 0.75 : state === 'sweepWind' ? 0.85 : state === 'sweep' ? 0.4
           : state === 'snap' ? 0 : Math.max(0, Math.sin(chomp * Math.PI * 2 / 0.35)) * 0.55;
         open += (wantOpen - open) * Math.min(1, dt * (state === 'snap' || chomp > 0 ? 30 : 8));
         pose(jaw, [[S, -(1 - open) * SHUT]]);
