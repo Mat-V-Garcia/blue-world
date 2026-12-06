@@ -110,7 +110,7 @@ test('a kitten can reach a lizard hugging the edge of a rectangular yard', () =>
   assert.equal(r.result, 'hurt');
 });
 
-// ---------- waves (Papa Croc's babies) ----------
+// ---------- waves (Papa Gator's babies) ----------
 const WAVES = { waves: true, scareable: true, homes: [[20, 20], [-20, 20], [-20, -20]], count: 3, notice: 200, giveUp: 200, chaseSpeed: 3.4 };
 test('waves: babies wait out of sight until they are sent, and only as many as asked come', () => {
   const m = make(WAVES);

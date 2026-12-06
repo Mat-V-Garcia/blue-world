@@ -3,7 +3,7 @@ import { toon, loadTexture } from '../materials.js';
 import { setGround, buildSky, rng, wobble, shapedRock, contains } from '../world.js';
 
 // Level 7 — Blue World: the rolling blue grass hills the game is named for. The last
-// pebble level, in its right colours again, with baby crocodile lizards roaming about.
+// pebble level, in its right colours again, with baby alligator lizards roaming about.
 
 // ---------- Terrain ----------
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -63,11 +63,11 @@ export const SPOTS = [
   { x: 62, z: 8, on: 'top', hint: 'Boulder far out east' },
 ];
 
-// Baby crocodile lizards: they chase and nip, but both tricks work on them. Jump on one or
+// Baby alligator lizards: they chase and nip, but both tricks work on them. Jump on one or
 // bite it and it is gone in a puff for a while; push-ups scare them home. Slower than the
 // lizard's walk (5.5), like every enemy that can be beaten.
-export const CROCS = {
-  kind: 'croc', count: 7, chaseSpeed: 3.6, wanderSpeed: 1.2, notice: 8,
+export const GATORS = {
+  kind: 'gator', count: 7, chaseSpeed: 3.6, wanderSpeed: 1.2, notice: 8,
   radius: 0.5, height: 0.4, defeatable: true, scareable: true,
   homes: [[22, -2], [-18, 22], [-28, -8], [20, 22], [50, -8], [-52, 20], [-12, -40], [52, 30], [-22, 58], [26, -50]],
 };
@@ -291,7 +291,7 @@ export async function build(scene) {
     solids,
     horizonColor,
     pebbleSpots,
-    enemies: CROCS,
+    enemies: GATORS,
     update(dt) {
       for (const c of clouds) {
         c.position.x += c.userData.speed * dt;

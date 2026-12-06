@@ -2,27 +2,28 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
-// Papa Croc: a grown-up crocodile lizard (a lizard, not a crocodile: short blunt head,
-// olive back, orange throat and belly). Magnific 3D model, Tripo P1, rigged.
-// The maker returns { root, update(dt, speed, state, { look }) }: 1 unit long, facing +Z,
-// feet on y = 0, so the boss rules (../papaCroc.js) can scale him to any size.
+// Papa Gator: a grown-up alligator lizard (long and slim, with a wedge-shaped head,
+// a banded brown back and a very long tail). Magnific 3D model, Tripo P1, rigged.
+// The maker returns { root, rears, update(dt, speed, state, { look, rear }) }: 1 unit long, facing +Z,
+// feet on y = 0, so the boss rules (../papaGator.js) can scale him to any size.
 
-// Which bones are which in papacroc.glb (three.js drops the "::" from Tripo's names).
-// Front legs tripo0_*, hind legs tripo1_*, a ten-bone tail and a head chain.
+// Which bones are which in papagator.glb (three.js drops the "::" from Tripo's names).
+// Front legs tripo0_*, hind legs tripo1_*, a fourteen-bone tail (half his length) and a
+// head chain. His front legs hang off tripoHead_0, so the head is turned from tripoHead_1 on.
 export const PAPA_RIG = {
   legs: [
     ['tripo0_Left_Limb_0', 0], ['tripo0_Right_Limb_0', Math.PI],   // [bone, gait offset]: diagonal pairs step together
     ['tripo1_Left_Limb_0', Math.PI], ['tripo1_Right_Limb_0', 0],
   ],
-  tail: ['tripoTail_0', 'tripoTail_1', 'tripoTail_2', 'tripoTail_3', 'tripoTail_4', 'tripoTail_5', 'tripoTail_6', 'tripoTail_7', 'tripoTail_8', 'tripoTail_9'],
-  head: ['tripoHead_0', 'tripoHead_1'],
-  chest: ['tripoSpine_1', 'tripoSpine_2'], // bending these lowers his raised chest and head to the ground
+  tail: ['bone_40', 'bone_41', 'bone_42', 'bone_43', 'bone_44', 'bone_45', 'bone_46', 'bone_47', 'bone_48', 'bone_49', 'bone_50', 'bone_51', 'bone_52', 'bone_53'],
+  head: ['tripoHead_1', 'tripoHead_2'],
+  chest: ['tripoSpine_1', 'tripoSpine_2'], // bending these lowers his chest and head to the ground
 };
 
 const Y = new THREE.Vector3(0, 1, 0);
 const LIE = 0.5; // how far his chest bends down when he lies flat (radians)
 
-export async function loadPapaCrocModel(url = '/assets/papacroc.glb') {
+export async function loadPapaGatorModel(url = '/assets/papagator.glb') {
   const gltf = await new GLTFLoader().loadAsync(url);
   const source = gltf.scene;
   source.traverse((o) => {
@@ -37,7 +38,7 @@ export async function loadPapaCrocModel(url = '/assets/papacroc.glb') {
   const at = (name) => { const b = source.getObjectByName(name); return b ? b.getWorldPosition(new THREE.Vector3()) : null; };
   const headAt = at(PAPA_RIG.head[0]), tailAt = at(PAPA_RIG.tail[1]);
   const F = headAt && tailAt ? headAt.clone().sub(tailAt).setY(0).normalize() : new THREE.Vector3(0, 0, 1); // forward, in the model's own space
-  const S = new THREE.Vector3().crossVectors(F, Y);                                                       // across him: turning a bone about this by a positive angle tips it nose-down (checked in the game)
+  const S = new THREE.Vector3().crossVectors(Y, F);                                                       // across him: turning a bone about this by a positive angle tips it nose-down (checked in the game)
   const facing = Math.atan2(F.x, F.z);
   // size: measured with the model turned to face +Z
   const probe = new THREE.Group();
@@ -45,13 +46,17 @@ export async function loadPapaCrocModel(url = '/assets/papacroc.glb') {
   const box = new THREE.Box3().setFromObject(probe), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
   probe.remove(source);
   const scale = 1 / size.z;
+  // Half of him is tail, so "where he is" is the middle of his body (between his four
+  // legs), not the middle of his whole length: the boss rules measure everything from there.
+  const hips = PAPA_RIG.legs.map(([n]) => at(n)).filter(Boolean);
+  const bodyZ = hips.length ? hips.reduce((t, p) => t + p.dot(F), 0) / hips.length : mid.z;
 
   return function makePapa() {
     const model = cloneSkinned(source);
     const root = new THREE.Group(), turn = new THREE.Group();
     turn.rotation.y = -facing;
     turn.scale.setScalar(scale);
-    turn.position.set(-mid.x * scale, -box.min.y * scale, -mid.z * scale); // middle of his body over the origin, feet on the ground
+    turn.position.set(-mid.x * scale, -box.min.y * scale, -bodyZ * scale); // middle of his body over the origin, feet on the ground
     root.add(turn); turn.add(model);
     model.updateMatrixWorld(true);
 
@@ -80,7 +85,7 @@ export async function loadPapaCrocModel(url = '/assets/papacroc.glb') {
       const b = bones[name];
       if (!b) return null;
       // which side of him the leg is on (a forward swing turns the other way on each side)
-      const side = Math.sign(b.getWorldPosition(wp).sub(origin).applyQuaternion(turn.quaternion.clone().invert()).dot(S)) || 1;
+      const side = -Math.sign(b.getWorldPosition(wp).sub(origin).applyQuaternion(turn.quaternion.clone().invert()).dot(S)) || 1; // +1 on his right
       return { b, pair, side };
     }).filter(Boolean);
     const tail = PAPA_RIG.tail.map((n) => bones[n]).filter(Boolean);
@@ -91,6 +96,7 @@ export async function loadPapaCrocModel(url = '/assets/papacroc.glb') {
     let phase = 0, idle = Math.random() * 10, nod = 0, yawTo = 0, lie = 0;
     return {
       root,
+      rears: true, // opts.rear (radians, nose up) lifts his chest and head; the boss rules need not tip him
       update(dt, speed, state, opts = {}) {
         idle += dt;
         const g = Math.min(1, speed);
@@ -98,14 +104,14 @@ export async function loadPapaCrocModel(url = '/assets/papacroc.glb') {
         // legs swing forwards and back, diagonal pairs together, each foot lifting as it comes forward
         for (const l of legs) {
           const p = phase + l.pair;
-          pose(l.b, [[Y, Math.sin(p) * 0.4 * g * l.side], [F, Math.max(0, Math.cos(p)) * 0.22 * g * l.side]]);
+          pose(l.b, [[Y, Math.sin(p) * 0.4 * g * l.side], [F, -Math.max(0, Math.cos(p)) * 0.22 * g * l.side]]);
         }
         // the tail sways, slower when he is lying down
         const lazy = state === 'hidden' ? 0.25 : 1;
         tail.forEach((b, i) => pose(b, [[Y, Math.sin(idle * 2 * lazy + phase - i * 0.55) * (0.05 + 0.05 * g) * lazy]]));
         // his head: up to bellow or to rear back for a snap, down asleep, swinging about
         // when he can't find his babies; otherwise it watches the lizard
-        const wantNod = state === 'call' || state === 'emerge' ? -0.45 : state === 'snapWind' ? -0.35 : state === 'snap' ? 0.25 : state === 'hidden' ? 0.2 : 0;
+        const wantNod = state === 'call' || state === 'emerge' ? -0.3 : state === 'snapWind' ? -0.35 : state === 'snap' ? 0.25 : state === 'hidden' ? 0.2 : 0;
         const wantYaw = state === 'fluster' ? Math.sin(idle * 3.2) * 0.7
           : state === 'hidden' || state === 'snap' ? 0 : Math.max(-0.7, Math.min(0.7, opts.look ?? 0));
         const k = Math.min(1, dt * (state === 'snap' ? 20 : 6));
@@ -113,13 +119,14 @@ export async function loadPapaCrocModel(url = '/assets/papacroc.glb') {
         head.forEach((b) => pose(b, [[Y, yawTo / head.length], [S, nod / head.length]]));
         // lying down (asleep, or flat out looking for his babies): his chest sinks to the grass
         lie += ((state === 'hidden' ? 1 : state === 'fluster' ? 0.8 : 0) - lie) * Math.min(1, dt * 5);
-        chest.forEach((b) => pose(b, [[S, lie * LIE / chest.length]]));
+        // ...and rearing up (bellowing, winding up a snap, his push-ups) lifts it instead
+        chest.forEach((b) => pose(b, [[S, (lie * LIE - (opts.rear ?? 0) * 0.6) / chest.length]]));
       },
     };
   };
 }
 
-// If his model fails to load: a baby crocodile lizard, grown to the same size.
+// If his model fails to load: a baby alligator lizard, grown to the same size.
 // makeBaby(): { root, update(dt, speed, state) }, `length` units long.
 export function bigBaby(makeBaby, length = 1.6) {
   return () => {

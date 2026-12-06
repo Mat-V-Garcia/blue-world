@@ -38,7 +38,7 @@ function noise(start, dur, gain = 0.15, freq = 800, type = 'lowpass') {
 export const sfx = {
   screech() { tone(2300, 0, 0.22, 'sawtooth', 0.07, 1500); tone(2500, 0.2, 0.35, 'sawtooth', 0.07, 1200); },
   meow() { tone(520, 0, 0.18, 'sawtooth', 0.06, 900); tone(900, 0.16, 0.4, 'sawtooth', 0.06, 420); },
-  bellow() { tone(110, 0, 0.5, 'sawtooth', 0.1, 70); tone(165, 0.1, 0.6, 'triangle', 0.1, 90); noise(0, 0.5, 0.06, 300); }, // Papa Croc calling his babies
+  bellow() { tone(110, 0, 0.5, 'sawtooth', 0.1, 70); tone(165, 0.1, 0.6, 'triangle', 0.1, 90); noise(0, 0.5, 0.06, 300); }, // Papa Gator calling his babies
   grunt() { tone(150, 0, 0.16, 'sawtooth', 0.08, 95); },
   hiss() { noise(0, 0.5, 0.1, 3500, 'highpass'); },
   web() { noise(0, 0.18, 0.08, 2000, 'bandpass'); tone(900, 0, 0.18, 'sine', 0.05, 300); },

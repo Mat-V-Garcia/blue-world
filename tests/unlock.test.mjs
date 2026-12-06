@@ -58,11 +58,11 @@ test('asking for the boss by address falls back to Level 3 until it is unlocked'
 // the highest level id open, so old saves shift up by one to keep the same levels open.
 import { LEVELS, levelLabel } from '../src/levels/index.js';
 
-test('level order: the six regular levels, the same six inverted, then Blue World and Papa Croc', () => {
+test('level order: the six regular levels, the same six inverted, then Blue World and Papa Gator', () => {
   assert.deepEqual(LEVELS.map((l) => l.name), [
     'The Desert', 'The Giant Tarantula', 'Fullerton Shops', 'The Peregrine Falcon', 'The Back Yard', 'Mama Cat',
     'Inverted Desert', 'Inverted Giant Tarantula', 'Inverted Fullerton Shops', 'Inverted Peregrine Falcon', 'Inverted Back Yard', 'Inverted Mama Cat',
-    'Blue World', 'Papa Croc',
+    'Blue World', 'Papa Gator',
   ]);
   assert.deepEqual(LEVELS.map((l) => l.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
   assert.deepEqual(LEVELS.map(levelLabel), ['Level 1', 'Boss', 'Level 2', 'Boss', 'Level 3', 'Boss', 'Level 4', 'Boss', 'Level 5', 'Boss', 'Level 6', 'Boss', 'Level 7', 'Boss']);
@@ -100,13 +100,13 @@ test('Blue World, the finale, stays locked until the Inverted Mama Cat is beaten
   assert.equal(m.FINALE_FROM, 13);
 });
 
-test('Papa Croc, the final boss, is the last level: in the Blue World row, locked until Blue World is finished', async () => {
+test('Papa Gator, the final boss, is the last level: in the Blue World row, locked until Blue World is finished', async () => {
   const papa = LEVELS[13];
-  assert.equal(papa.name, 'Papa Croc');
+  assert.equal(papa.name, 'Papa Gator');
   assert.ok(papa.boss && papa.finale && !papa.inverted && papa.icon);
   assert.equal(levelLabel(papa), 'Boss');
   assert.equal(LEVELS.at(-1), papa); // nothing comes after him: beating him is the ending
-  assert.ok(!JSON.stringify([papa.name, papa.intro, papa.hint, papa.help, papa.helpTouch]).match(/crocodile(?! lizard)/i)); // a crocodile lizard, never a crocodile
+  assert.ok(!JSON.stringify([papa.name, papa.intro, papa.hint, papa.help, papa.helpTouch]).match(/croc/i)); // a western alligator lizard, not a crocodile lizard
   assert.equal(await withBrowser(13, '?level=14', (m) => m.currentLevelId()), 13); // Blue World open, not finished
   assert.equal(await withBrowser(14, '?level=14', (m) => m.currentLevelId()), 14);
 });

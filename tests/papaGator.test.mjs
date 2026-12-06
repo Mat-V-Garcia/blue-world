@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createPapaCroc, PAPA } from '../src/papaCroc.js';
+import { createPapaGator, PAPA } from '../src/papaGator.js';
 import { setGround } from '../src/world.js';
-import { terrainHeight, HOLLOW_R, RADIUS, STONES, BURROWS, BABY_HOMES, PEBBLES, SPAWN, PAPA_START, BABIES, BOSS } from '../src/levels/papaCroc.js';
+import { terrainHeight, HOLLOW_R, RADIUS, STONES, BURROWS, BABY_HOMES, PEBBLES, SPAWN, PAPA_START, BABIES, BOSS } from '../src/levels/papaGator.js';
 import { introFor } from '../src/bossIntro.js';
 
 const WALK = 5.5; // the lizard's walking speed (src/player.js)
@@ -14,7 +14,7 @@ const lizard = (x, z, y = 0) => ({ pos: new THREE.Vector3(x, y, z), velY: 0, onG
 function setup(cfg = {}) {
   setGround({ height: () => 0, radius: 38 });
   const family = fakeFamily();
-  const papa = createPapaCroc(new THREE.Scene(), [], model, { x: 0, z: 0, family, ...cfg });
+  const papa = createPapaGator(new THREE.Scene(), [], model, { x: 0, z: 0, family, ...cfg });
   return { papa, family };
 }
 // step the fight until `until()` is true (or `max` seconds pass); returns every event seen
@@ -235,20 +235,20 @@ test('five burrows at the edge, two babies in each, clear of the stones, the peb
 });
 
 test('his babies wait to be called, can be beaten and scared, and are slower than the lizard', () => {
-  assert.equal(BABIES.kind, 'croc');
+  assert.equal(BABIES.kind, 'gator');
   assert.ok(BABIES.waves && BABIES.defeatable && BABIES.scareable);
   assert.ok(BABIES.chaseSpeed < WALK * 0.7);
 });
 
-test('the level: Papa Croc, twelve rounds, an ending, and his own intro', () => {
+test('the level: Papa Gator, twelve rounds, an ending, and his own intro', () => {
   assert.equal(BOSS.kind, 'papa');
   assert.equal(BOSS.health, 12);
-  assert.equal(BOSS.text.name, 'Papa Croc');
+  assert.equal(BOSS.text.name, 'Papa Gator');
   assert.equal(BOSS.text.winTitle, 'The End');
   assert.match(BOSS.text.winMsg, /Thank you for playing/);
   assert.ok(BOSS.party && BOSS.lightning === false);
   for (const k of ['wake', 'call', 'stuck', 'wait']) assert.ok(BOSS.text[k]);
-  assert.ok(!JSON.stringify(BOSS.text).match(/crocodile(?! lizard)/i)); // he is a crocodile lizard, never a crocodile
+  assert.ok(!JSON.stringify(BOSS.text).match(/croc/i)); // a western alligator lizard, not a crocodile lizard
   assert.equal(introFor('papa').line, 'He only wants his babies safe');
   assert.ok(Math.hypot(SPAWN.x - PAPA_START.x, SPAWN.z - PAPA_START.z) > 20);
 });

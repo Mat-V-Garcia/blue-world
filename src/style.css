@@ -27,7 +27,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #8fbbe6; f
 
 .screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: linear-gradient(#f7b98a, #f3d6a8); }
 #win.screen { background: #f7b98acc; }
-/* the ending of the whole game (after Papa Croc): blue, like the world it saved */
+/* the ending of the whole game (after Papa Gator): blue, like the world it saved */
 #win.screen.ending { background: linear-gradient(#2f6fd0cc, #9fd0ffcc); }
 #win.ending #win-title { font-size: 3rem; letter-spacing: 0.06em; }
 .screen .art { position: absolute; inset: 0; background-size: cover; background-position: 70% center; }

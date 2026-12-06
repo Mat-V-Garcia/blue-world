@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { terrainHeight, footprint, clampToWorld } from './world.js';
 
-// The final boss: Papa Croc, the baby crocodile lizards' enormous dad. He is not the
+// The final boss: Papa Gator, the baby alligator lizards' enormous dad. He is not the
 // fight, his family is. He bellows and babies come out of their burrows, while he stomps
 // slowly after the lizard and snaps at it up close. When every baby has been sent home he
 // stops, looks about for them and lies down flat: that is the moment to land on his back.
@@ -21,18 +21,21 @@ export const PAPA = {
   REACH_UP: 3,                       // a lizard perched this high is out of his reach
   WAIT_R: 6,                         // ...and he waits this far from its perch
   WATCH_R: 8.5,                      // beaten: the lizard ends up this far in front of him, to watch his push-ups
-  // measured on the model at scale 8: 8 long, back 2.1 up (1.0 when he lies flat)
-  BODY_R: 2.3, BACK_UP: 2.1, BACK_FLAT: 1.0,
+  // measured on the model at scale 11: 11 long, more than half of it tail. His body (nose
+  // to hips) is 5 long and his back is 1.7 up (1.0 when he lies flat). He is placed by
+  // the middle of his body, so his tail trails 7.5 behind and is never in the way.
+  BODY_R: 2.3, BACK_UP: 1.7, BACK_FLAT: 1.0,
   // Landing on him while he is flat. Generous, like Mama Cat's: anywhere along his body.
   HIT_R: 3.4, HIT_LOW: 0.2, HIT_HIGH: 2.6,
 };
 const REST = 1.0; // stands still this long after catching the lizard
 
-// makeModel(): { root, update(dt, speed, state, { look }) }, 1 unit long, facing +Z.
+// makeModel(): { root, update(dt, speed, state, { look, rear }), rears? }, 1 unit long, facing +Z,
+// standing over the middle of his body.
 // cfg: { x, z, health?, scale?, tune? (overrides for PAPA),
 //        family?: { send(n) -> how many came, out() -> how many are still after the lizard } }
-export function createPapaCroc(scene, colliders, makeModel, cfg = {}) {
-  const P = { ...PAPA, ...cfg.tune }, SCALE = cfg.scale ?? 8;
+export function createPapaGator(scene, colliders, makeModel, cfg = {}) {
+  const P = { ...PAPA, ...cfg.tune }, SCALE = cfg.scale ?? 11;
   const family = cfg.family ?? { send: () => 0, out: () => 0 };
   const v = makeModel();
   const rig = new THREE.Group(), tilt = new THREE.Group();
@@ -221,17 +224,20 @@ export function createPapaCroc(scene, colliders, makeModel, cfg = {}) {
     rig.rotation.y = papa.yaw;
     // his push-ups at the end: chest up, chest down
     const pushUp = now === 'defeated' ? Math.abs(Math.sin(clock * 4.5)) : 0;
-    tilt.scale.y = pose.sy; tilt.rotation.x = -pose.pitch - pushUp * 0.2; tilt.position.z = pose.fwd;
+    // Nose up: his model lifts its own chest and head (`rears`), so his long tail stays on
+    // the grass. A stand-in model without that is tipped up whole.
+    const rear = pose.pitch + pushUp * 0.2;
+    tilt.scale.y = pose.sy; tilt.rotation.x = v.rears ? 0 : -rear; tilt.position.z = pose.fwd;
     tilt.position.y = now === 'hidden' ? Math.sin(clock * 1.2) * 0.04 : pushUp * 0.12; // (slow breathing while he sleeps)
     zs.forEach((z, i) => {
       const k = (clock * 0.45 + i / zs.length) % 1; // each "z" rises, grows and fades in turn
       z.visible = now === 'hidden';
-      z.position.set(0.6 + k * 1.2, 1.6 + k * 2.6, SCALE * 0.42);
+      z.position.set(0.6 + k * 1.2, 1.6 + k * 2.6, SCALE * 0.3);
       z.scale.setScalar(0.5 + k * 0.9);
       z.material.opacity = Math.sin(Math.PI * k);
     });
     const look = Math.atan2(Math.sin(facing - papa.yaw), Math.cos(facing - papa.yaw));
-    v.update(dt, speed / 2.5, now, { look, pace: speed });
+    v.update(dt, speed / 2.5, now, { look, pace: speed, rear });
     return ev;
   };
   return papa;

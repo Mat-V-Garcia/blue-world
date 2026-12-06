@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { terrainHeight, HILLS, RADIUS, SPOTS, BOULDERS, RING, ringStone, GROVE, CROCS } from '../src/levels/blueHills.js';
+import { terrainHeight, HILLS, RADIUS, SPOTS, BOULDERS, RING, ringStone, GROVE, GATORS } from '../src/levels/blueHills.js';
 import { harderEnemies } from '../src/levels/inverted.js';
 
 const WALK = 5.5; // the lizard's walking speed (src/player.js)
@@ -58,18 +58,18 @@ test('the stone ring has one tall stone and room to walk between the stones', ()
   assert.ok(Math.hypot(GROVE.x, GROVE.z) < RADIUS - 15);
 });
 
-test('baby crocodile lizards: slower than a walking lizard, and both tricks work on them', () => {
-  assert.equal(CROCS.kind, 'croc');
-  assert.ok(CROCS.chaseSpeed < WALK);
-  assert.ok(CROCS.defeatable && CROCS.scareable);
-  assert.ok(CROCS.homes.length >= CROCS.count);
-  for (const [x, z] of CROCS.homes) {
+test('baby alligator lizards: slower than a walking lizard, and both tricks work on them', () => {
+  assert.equal(GATORS.kind, 'gator');
+  assert.ok(GATORS.chaseSpeed < WALK);
+  assert.ok(GATORS.defeatable && GATORS.scareable);
+  assert.ok(GATORS.homes.length >= GATORS.count);
+  for (const [x, z] of GATORS.homes) {
     assert.ok(Math.hypot(x, z) > 15, 'not on top of the start');
     assert.ok(Math.hypot(x, z) < RADIUS - 10);
   }
   // most homes are clear of the pebbles (the game drops any that are within 4 of one)
-  const clear = CROCS.homes.filter(([x, z]) => SPOTS.every((s) => Math.hypot(s.x - x, s.z - z) > 4));
-  assert.ok(clear.length >= CROCS.count);
+  const clear = GATORS.homes.filter(([x, z]) => SPOTS.every((s) => Math.hypot(s.x - x, s.z - z) > 4));
+  assert.ok(clear.length >= GATORS.count);
   // if this level ever gets an inverted copy, they would still be outrun at a walk
-  assert.ok(harderEnemies(CROCS).chaseSpeed < WALK);
+  assert.ok(harderEnemies(GATORS).chaseSpeed < WALK);
 });

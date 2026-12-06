@@ -84,7 +84,7 @@ export function createTarantulas(scene, colliders, pebbleSpots, makeSpider, cfg 
   // or the strip along the wall is a place they can never reach)
   const EDGE = cfg.edgeMargin ?? 2;
   const DEFEATABLE = cfg.defeatable ?? true, SCAREABLE = cfg.scareable ?? false;
-  // Waves (Papa Croc's babies): every enemy waits out of sight in its burrow (`away`) until
+  // Waves (Papa Gator's babies): every enemy waits out of sight in its burrow (`away`) until
   // send() calls it out. One that is beaten or scared home stays there: none come back by
   // themselves. GIVE_UP: how far from home the lizard can be before a chaser turns back.
   const WAVES = !!cfg.waves, GIVE_UP = cfg.giveUp ?? GIVE_UP_RANGE;

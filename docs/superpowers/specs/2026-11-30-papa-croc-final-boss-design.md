@@ -99,3 +99,16 @@ copied it. Mathew caught it: he is a crocodile **lizard**, not a crocodile. Neit
 was used. The second picture spelled the animal out (short, blunt, rounded lizard head,
 closed mouth, no teeth showing) and was shown to Mathew before the model was made from it.
 Total spent: 2,370 credits (two pictures, two models, two title pictures).
+
+## Change (2026-12-05): he is a western alligator lizard
+
+Mathew: "It is actually supposed to be a western alligator lizard." The boss is now
+**Papa Gator** and his babies (here and on the Blue World level) are baby alligator
+lizards. Everything above still holds with those names; "Papa Croc" and "crocodile
+lizard" in this document are the old ones.
+
+- New Magnific models for both (`papagator.glb`, `gatorlizard.glb`) and a new title picture.
+- More than half of an alligator lizard is tail, so he is 11 long (was 8), is placed by the
+  middle of his body, and lifts his chest and head to bellow instead of tipping up whole
+  (his tail stays on the grass). The fight's rules and numbers are otherwise unchanged.
+- Spent: 2,370 credits (three concept pictures, two models, one title picture).

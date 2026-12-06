@@ -3,11 +3,11 @@ import { toon, loadTexture } from '../materials.js';
 import { setGround, buildSky, rng, wobble, shapedRock } from '../world.js';
 import { greyed, buildTerrain } from './blueHills.js';
 
-// The final boss — Papa Croc, the baby crocodile lizards' dad. The fight happens in the
+// The final boss — Papa Gator, the baby alligator lizards' dad. The fight happens in the
 // Hollow: a round, flat, blue-grass dip in the blue hills with a ring of tall standing
 // stones. He is asleep in the middle from the start; the tenth pebble wakes him. His
 // babies live in five burrows at the edge and come out when he calls. His rules are in
-// ../papaCroc.js, the babies' in ../enemies.js (the `waves` option).
+// ../papaGator.js, the babies' in ../enemies.js (the `waves` option).
 
 // ---------- Terrain ----------
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -52,10 +52,10 @@ export const PEBBLES = [
   { x: 0, z: -9, hint: 'Right under his nose!' },
 ];
 
-// His babies: the same baby crocodile lizards as on the blue hills (a little slower than
+// His babies: the same baby alligator lizards as on the blue hills (a little slower than
 // there, since they come in groups), but they wait in their burrows until he calls.
 export const BABIES = {
-  kind: 'croc', count: 10, waves: true, homes: BABY_HOMES,
+  kind: 'gator', count: 10, waves: true, homes: BABY_HOMES,
   chaseSpeed: 3.4, wanderSpeed: 1.2, notice: 200, giveUp: 200, // once out they follow the lizard anywhere in the hollow
   radius: 0.5, height: 0.4, defeatable: true, scareable: true,
 };
@@ -63,17 +63,17 @@ export const BABIES = {
 export const BOSS = {
   kind: 'papa', ...PAPA_START, yaw: Math.PI, // asleep facing the lizard's way in
   health: 12,            // twice the other bosses' six
-  scale: 8,              // nose to tail tip, in lizard-world units (the lizard is 1.6)
+  scale: 11,             // nose to tail tip, in lizard-world units (the lizard is 1.6)
   lightning: false,      // no storm: the sky only warms as the rounds go by, and clears at the end
   party: true,           // beaten = push-ups all round, then the ending
   text: {
-    name: 'Papa Croc',
+    name: 'Papa Gator',
     wake: 'Uh oh. The sleeping giant is stirring…',
     call: 'He is calling his babies!',
     stuck: 'His babies have gone home! Jump on his back!',
     wait: 'Send his babies home first!',
     winTitle: 'The End',
-    winMsg: 'Papa Croc does a push-up back: that is lizard for "well played". The pebbles are home, the babies are safe, and you made a very big friend. Blue World is blue again. Thank you for playing!',
+    winMsg: 'Papa Gator does a push-up back: that is lizard for "well played". The pebbles are home, the babies are safe, and you made a very big friend. Blue World is blue again. Thank you for playing!',
   },
 };
 

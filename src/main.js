@@ -9,7 +9,7 @@ import { createLizardModel } from './lizardModel.js';
 import { loadFalconModel, createSimpleFalcon } from './falconModel.js';
 import { createTarantulas, createSimpleSpider } from './enemies.js';
 import { loadSpiderModel } from './spiderModel.js';
-import { loadCrocModel, createSimpleCroc } from './crocModel.js';
+import { loadGatorModel, createSimpleGator } from './gatorModel.js';
 import { createTouchControls, isTouchDevice } from './touch.js';
 import { Player, CLING_GAP } from './player.js';
 import { createPebbles, createDust } from './pebbles.js';
@@ -21,8 +21,8 @@ import { loadMamaCatModel } from './mamaCatModel.js';
 import { createFalcon } from './falcon.js';
 import { createStorm, stormLevel } from './storm.js';
 import { createFlip, createRedSkin } from './flip.js';
-import { createPapaCroc } from './papaCroc.js';
-import { loadPapaCrocModel, bigBaby } from './papaCrocModel.js';
+import { createPapaGator } from './papaGator.js';
+import { loadPapaGatorModel, bigBaby } from './papaGatorModel.js';
 import { INTRO, INTRO_LENGTH, introFor, introBlend, introLetsBossMove, introCamera } from './bossIntro.js';
 
 const TOTAL = 10;
@@ -171,7 +171,7 @@ const ENEMY_MODELS = {
   tarantula: [loadSpiderModel, createSimpleSpider],
   pigeon: [loadPigeonModel, createSimplePigeon],
   kitten: [loadKittenModel, createSimpleKitten],
-  croc: [loadCrocModel, createSimpleCroc], // baby crocodile lizards on the blue hills
+  gator: [loadGatorModel, createSimpleGator], // baby alligator lizards on the blue hills
   falcon: [loadFalconModel, createSimpleFalcon], // the boss at the shops (no small ones)
 };
 
@@ -218,14 +218,14 @@ async function init() {
     }
     if (world.boss.kind === 'papa') {
       try {
-        makeBoss = await loadPapaCrocModel();
+        makeBoss = await loadPapaGatorModel();
       } catch (err) {
-        console.warn('Papa Croc model failed to load, using a big baby', err);
+        console.warn('Papa Gator model failed to load, using a big baby', err);
         makeBoss = bigBaby(makeEnemy);
       }
       bossCfg = { ...world.boss, family: tarantulas }; // his babies: he calls them out and counts them home
     }
-    const createFoe = { falcon: createFalcon, cat: createMamaCat, papa: createPapaCroc }[world.boss.kind] ?? createBoss;
+    const createFoe = { falcon: createFalcon, cat: createMamaCat, papa: createPapaGator }[world.boss.kind] ?? createBoss;
     boss = createFoe(scene, world.colliders, makeBoss, bossCfg);
     document.querySelector('#bossbar span').textContent = world.boss.text.name;
     storm = createStorm(scene, { sky: world.sky, fog: scene.fog, hemi, sun, lightning: world.boss.lightning });
@@ -540,7 +540,7 @@ function bossFrame(dt, playing) {
     if (!world.boss.sleeps) storm.set(0); // the sky clears (the cat sleeps on under its sunset)
     toast('You did it!');
     dust.puff(boss.pos, 30, 3);
-    // Papa Croc: his babies all come out to do push-ups with him, between him and the lizard
+    // Papa Gator: his babies all come out to do push-ups with him, between him and the lizard
     if (world.boss.party) tarantulas.party?.(boss.pos, 7, Math.atan2(player.pos.x - boss.pos.x, player.pos.z - boss.pos.z));
     setTimeout(() => sfx.win(), 1500);
     setTimeout(() => {

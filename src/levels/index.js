@@ -88,20 +88,20 @@ const INVERTED = REGULAR.map((l, i) => ({
 }));
 
 // The finale: what comes after the Inverted Mama Cat. Blue World is the last pebble level,
-// back in its right colours, and Papa Croc, the final boss, is the last level of the game.
+// back in its right colours, and Papa Gator, the final boss, is the last level of the game.
 // (`outro` is what Blue World's win screen would say if nothing came after it.)
 const FINALE = [
   {
     id: 13,
     finale: true,
     name: 'Blue World',
-    intro: 'Red Mama Cat is fast asleep and the colours are the right way round again. Past the back fence lie the blue hills that Blue World is named for. Ten golden pebbles are scattered over them, and the baby crocodile lizards who live there are very nosy and a little bit nippy!',
+    intro: 'Red Mama Cat is fast asleep and the colours are the right way round again. Past the back fence lie the blue hills that Blue World is named for. Ten golden pebbles are scattered over them, and the baby alligator lizards who live there are very nosy and a little bit nippy!',
     title: '/assets/title.jpg',
     titleTint: 'blue', // the desert picture, tinted blue (see #title .art.blue in style.css)
     outro: 'Blue World is blue again! But something big is stirring beyond the hills... The final boss is coming soon. Do a victory push-up!',
     hint: 'WASD move · Mouse look · Space jump (land on enemies!) · F bite · E push-ups scare them · Q drop tail · Shift sprint',
-    help: 'Climb the hills, the boulders and the standing stones · Jump on the baby crocodile lizards or bite them with F · Push-ups (E) scare them off · Q drops your tail to distract them',
-    helpTouch: 'Left thumb: move (push far to run) · Right thumb: drag to look · Jump on the baby crocodile lizards or tap Bite · 💪 scares them · Tail distracts them',
+    help: 'Climb the hills, the boulders and the standing stones · Jump on the baby alligator lizards or bite them with F · Push-ups (E) scare them off · Q drops your tail to distract them',
+    helpTouch: 'Left thumb: move (push far to run) · Right thumb: drag to look · Jump on the baby alligator lizards or tap Bite · 💪 scares them · Tail distracts them',
     load: () => import('./blueHills.js'),
   },
   {
@@ -109,13 +109,13 @@ const FINALE = [
     finale: true,
     boss: true,
     icon: '🦎',
-    name: 'Papa Croc',
-    intro: "In a quiet hollow in the blue hills, the baby crocodile lizards' enormous dad is fast asleep, with ten golden pebbles scattered all round him. He is not mean, but he is very big, and the last pebble will wake him. Then the whole family comes out to play!",
+    name: 'Papa Gator',
+    intro: "In a quiet hollow in the blue hills, the baby alligator lizards' enormous dad is fast asleep, with ten golden pebbles scattered all round him. He is not mean, but he is very big, and the last pebble will wake him. Then the whole family comes out to play!",
     title: '/assets/title-papa.jpg',
-    hint: 'Collect the 10 pebbles to wake Papa Croc · Send his babies home: jump on them, bite (F) or push-ups (E) · Then jump on his back while he looks for them',
-    help: 'Collect all ten pebbles and Papa Croc wakes up · He calls his babies: send every one home by jumping on it, biting it (F) or scaring it with push-ups (E) · Keep away from his jaws · When the last baby is home he lies down to look for them: jump on his back · Q drops your tail to keep the babies busy',
-    helpTouch: 'Collect all ten pebbles and Papa Croc wakes up · He calls his babies: Jump on them, tap Bite, or 💪 to scare them home · Keep away from his jaws · When the last baby is home he lies down: Jump onto his back · Tail keeps the babies busy',
-    load: () => import('./papaCroc.js'),
+    hint: 'Collect the 10 pebbles to wake Papa Gator · Send his babies home: jump on them, bite (F) or push-ups (E) · Then jump on his back while he looks for them',
+    help: 'Collect all ten pebbles and Papa Gator wakes up · He calls his babies: send every one home by jumping on it, biting it (F) or scaring it with push-ups (E) · Keep away from his jaws · When the last baby is home he lies down to look for them: jump on his back · Q drops your tail to keep the babies busy',
+    helpTouch: 'Collect all ten pebbles and Papa Gator wakes up · He calls his babies: Jump on them, tap Bite, or 💪 to scare them home · Keep away from his jaws · When the last baby is home he lies down: Jump onto his back · Tail keeps the babies busy',
+    load: () => import('./papaGator.js'),
   },
 ];
 
