@@ -3,6 +3,7 @@ import { BOSS } from '../boss.js';
 import { FALCON } from '../falcon.js';
 import { CAT } from '../mamaCat.js';
 import { PAPA } from '../papaGator.js';
+import { LOVE } from '../loveBugs.js';
 
 // The difficulty levels, chosen on the title screen and used for every level.
 // Everything a difficulty changes is in this one file. main.js runs a level's world
@@ -22,8 +23,8 @@ import { PAPA } from '../papaGator.js';
 //   boss:   each boss's own numbers, multiplied. Below 1 is slower; above 1 is a longer
 //           wait: more warning before an attack, more time to jump on its back afterwards.
 //   hearts: the lizard's own rules. `safe`: how long it is safe after a hit, multiplied.
-//           `moreBugs`: how many more love bugs each level has (they give life back: see
-//           ../loveBugs.js). `bugBack`: how long a collected one takes to come back, multiplied.
+//           `bugLife`: how much life one love bug gives back (hitting an enemy brings
+//           one out: see ../loveBugs.js).
 export const DIFFICULTIES = {
   beginner: {
     label: 'Beginner', note: 'Slower enemies, gentler bosses',
@@ -52,7 +53,7 @@ export const DIFFICULTIES = {
         WAVES: 0.6, // six babies a round instead of ten
       },
     },
-    hearts: { safe: 1.5, moreBugs: 2, bugBack: 0.5 },
+    hearts: { safe: 1.5, bugLife: 2 },
   },
   normal: { label: 'Normal', note: 'The game as it was made' },
   hard: { label: 'Hard', note: 'Coming soon', soon: true },
@@ -106,7 +107,7 @@ export function bossAt(boss, id = DEFAULT) {
 
 // The lizard's own rules at this difficulty (see MAX_HEARTS in main.js and loveRules() in ../loveBugs.js).
 export function heartsAt(id = DEFAULT) {
-  return { safe: 1, moreBugs: 0, bugBack: 1, ...DIFFICULTIES[id]?.hearts };
+  return { safe: 1, bugLife: LOVE.LIFE, ...DIFFICULTIES[id]?.hearts };
 }
 
 // What a level's build() returned, with its enemies and its boss set for this difficulty.

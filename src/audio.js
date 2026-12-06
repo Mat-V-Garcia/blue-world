@@ -53,6 +53,7 @@ export const sfx = {
     tone(base * 1.5, 0.07, 0.3, 'triangle', 0.15);
     tone(base * 2, 0.14, 0.4, 'sine', 0.12);
   },
+  loveOut() { tone(880, 0, 0.1, 'sine', 0.08, 1320); }, // a love bug pops out
   love() { tone(523, 0, 0.18, 'sine', 0.16); tone(784, 0.1, 0.25, 'sine', 0.14); tone(1047, 0.2, 0.4, 'triangle', 0.1); }, // a love bug: three soft rising notes
   jump() { tone(300, 0, 0.15, 'sine', 0.08, 520); },
   land() { tone(120, 0, 0.08, 'triangle', 0.08, 70); },

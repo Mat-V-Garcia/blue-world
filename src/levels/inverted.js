@@ -10,9 +10,9 @@ import { CAT } from '../mamaCat.js';
 // Small enemies (tarantulas, pigeons, kittens): quicker, sharper-eyed, and more of them.
 export const SMALL = { speed: 1.25, notice: 1.25, extra: 2 };
 
-// Love bugs (they give life back: see ../loveBugs.js): one fewer in each level, and a
-// collected one takes half as long again to come back.
-export const LOVE_BUGS = { fewer: 1, back: 1.5 };
+// Love bugs (hitting an enemy brings one out, and it gives life back: see ../loveBugs.js):
+// only every second hit brings one.
+export const LOVE_BUGS = { every: 2 };
 
 // Bosses take this many more landings to beat: none, every boss takes ten. They are harder another way:
 export const EXTRA_HEALTH = 0;

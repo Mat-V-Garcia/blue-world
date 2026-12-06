@@ -42,7 +42,7 @@ test('Normal changes nothing at all: the same world, the same numbers', () => {
   assert.equal(enemiesAt(PIGEONS, 'normal'), PIGEONS);
   assert.equal(enemiesAt(undefined, 'normal').kind, 'tarantula');
   assert.equal(bossAt(CAT_BOSS, 'normal'), CAT_BOSS);
-  assert.deepEqual(heartsAt('normal'), { safe: 1, moreBugs: 0, bugBack: 1 });
+  assert.deepEqual(heartsAt('normal'), { safe: 1, bugLife: 1 });
   // an inverted level on Normal is exactly what harder() makes it
   const inv = harder(world);
   assert.equal(withDifficulty(inv, 'normal'), inv);
@@ -107,8 +107,8 @@ test('Beginner: every boss takes fewer landings, warns for longer and stays down
   assert.deepEqual([b.count, b.chaseSpeed, b.waves], [10, 2.72, true]);
 });
 
-test('Beginner: the lizard is safe for longer after a hit and has more love bugs, back sooner', () => {
-  assert.deepEqual(heartsAt('beginner'), { safe: 1.5, moreBugs: 2, bugBack: 0.5 });
+test('Beginner: the lizard is safe for longer after a hit and its love bugs give more life', () => {
+  assert.deepEqual(heartsAt('beginner'), { safe: 1.5, bugLife: 2 });
 });
 
 test('inverted on Beginner sits in between: harder than regular Beginner, easier than inverted Normal', () => {
