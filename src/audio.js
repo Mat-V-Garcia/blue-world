@@ -68,7 +68,7 @@ export const sfx = {
 
 // ---- 8-bit boss music: a tune for each boss, played on four chip-style voices ----
 // (two square waves for the lead and the arpeggio, a triangle for the bass, noise for the drums).
-// A tune is eight bars. `chords` is the chord of each bar and `lead` the melody in eighth
+// A tune is eight bars (or more: one for each chord). `chords` is the chord of each bar and `lead` the melody in eighth
 // notes, both as steps of the minor scale from `root` (a MIDI note; 7 is an octave up):
 // a number plays that step, "-" holds the note before it, "." is a rest.
 const MINOR = [0, 2, 3, 5, 7, 8, 10];
@@ -85,9 +85,15 @@ const TUNES = {
     bpm: 132, root: 64, chords: [0, 0, 3, 4, 0, 0, 5, 4],
     lead: '0 . 2 . 4 . 2 . | 0 2 4 7 . 4 . . | 3 . 5 . 7 . 5 . | 4 6 8 6 4 . 3 . | 7 . 9 . 11 . 9 . | 7 9 11 14 . 11 . . | 12 . 9 . 7 . 5 . | 4 . 6 . 8 6 4 1',
   },
-  papa: { // big and heavy
-    bpm: 156, root: 60, low: true, chords: [0, 5, 3, 4, 0, 5, 6, 4],
-    lead: '0 0 . 0 4 - 2 0 | 5 5 . 5 9 - 7 5 | 3 3 . 3 7 - 5 3 | 4 4 . 4 8 6 4 1 | 7 7 . 7 11 - 9 7 | 9 - 7 - 5 - 7 9 | 10 - 8 - 6 - 8 10 | 11 - 8 - 4 6 8 11',
+  // Papa Gator, the final boss: twice as long as the others, at a gallop. A driving first
+  // half that climbs, then a soaring second half with a second voice singing a third below.
+  // `leading`: the bars on the fifth chord, where the scale's seventh note is raised (the
+  // pull back to the start that makes it sound like a last battle).
+  papa: {
+    bpm: 172, root: 60, low: true, gallop: true, harmonyFrom: 8, leading: [7, 14, 15],
+    chords: [0, 0, 5, 6, 0, 0, 5, 4, 2, 6, 0, 0, 5, 6, 4, 4],
+    lead: '7 - 4 7 9 - 7 4 | 7 - 4 7 11 - 9 7 | 12 - 9 12 14 - 12 9 | 13 - 10 13 15 - 13 10 | 14 - 11 14 16 - 14 11 | 14 13 11 9 7 9 11 14 | 12 - 9 - 12 14 16 14 | 15 - 13 - 11 13 15 18 | '
+      + '9 - - - 11 - 9 - | 8 - - - 10 - 13 - | 14 - - 11 14 - 16 - | 14 - - - . 11 14 16 | 16 - 14 - 12 - 14 16 | 17 - 15 - 13 - 15 17 | 18 - - 15 13 - 15 18 | 20 18 15 13 11 13 15 18',
   },
 };
 // the lead as [eighth it starts on, scale step, how many eighths it lasts]
@@ -99,7 +105,8 @@ function parseLead(text) {
   });
   return notes;
 }
-const hz = (root, step) => 440 * Math.pow(2, (root + 12 * Math.floor(step / 7) + MINOR[((step % 7) + 7) % 7] - 69) / 12);
+// raise: the scale's seventh note is played a semitone higher
+const hz = (root, step, raise = false) => { const d = ((step % 7) + 7) % 7; return 440 * Math.pow(2, (root + 12 * Math.floor(step / 7) + MINOR[d] + (raise && d === 6 ? 1 : 0) - 69) / 12); };
 
 let playing = null; // { timer, bus }
 let hissBuf = null;
@@ -140,25 +147,34 @@ export const music = {
       s.connect(f).connect(g).connect(bus);
       s.start(at); s.stop(at + dur);
     };
-    let step = 0, next = a.currentTime + 0.1; // step: sixteenth notes, 128 to the loop
+    let step = 0, next = a.currentTime + 0.1; // step: sixteenth notes, sixteen to the bar
+    const loop = tune.chords.length * 16;
     const bassRoot = tune.root - (tune.low ? 36 : 24);
     const tick = () => {
       if (document.hidden) return;
       if (next < a.currentTime) next = a.currentTime + 0.05; // back from a hidden tab: carry on from now
       while (next < a.currentTime + 0.2) {
-        const s16 = 60 / (tune.bpm * me.fast) / 4, s = step % 128, inBar = s % 16, chord = tune.chords[s >> 4];
+        const s16 = 60 / (tune.bpm * me.fast) / 4, s = step % loop, bar = s >> 4, inBar = s % 16, chord = tune.chords[bar];
+        const up = tune.leading?.includes(bar);
         if (s % 2 === 0) {
           const n = lead.get(s / 2);
-          if (n) note('square', hz(tune.root, n[1]), next, n[2] * s16 * 2 * 0.92, 0.07);
+          if (n) {
+            note('square', hz(tune.root, n[1], up), next, n[2] * s16 * 2 * 0.92, 0.07);
+            if (bar >= (tune.harmonyFrom ?? Infinity)) note('square', hz(tune.root, n[1] - 2, up), next, n[2] * s16 * 2 * 0.92, 0.035);
+          }
           // bass: the chord's root in eighths, jumping the octave on the off-beats
-          note('triangle', hz(bassRoot, chord + (inBar % 4 === 2 ? 7 : 0)), next, s16 * 1.7, 0.22);
+          if (!tune.gallop) note('triangle', hz(bassRoot, chord + (inBar % 4 === 2 ? 7 : 0)), next, s16 * 1.7, 0.22);
           hit(next, 0.03, 0.035, 7000); // hi-hat
         }
+        // a galloping bass: long, short-short on every beat, the last one an octave up
+        if (tune.gallop && inBar % 4 !== 1) {
+          note('triangle', hz(bassRoot, chord + (inBar % 4 === 3 ? 7 : 0)), next, s16 * (inBar % 4 === 0 ? 1.8 : 0.85), 0.24);
+        }
         // arpeggio: the chord's notes one after another, in sixteenths
-        note('square', hz(tune.root - 12, chord + [0, 2, 4, 7][s % 4]), next, s16 * 0.8, 0.028);
+        note('square', hz(tune.root - 12, chord + [0, 2, 4, 7][s % 4], up), next, s16 * 0.8, 0.028);
         if (inBar === 0 || inBar === 8 || (tune.low && inBar === 10)) note('triangle', 150, next, 0.11, 0.3, 45); // kick
         if (inBar === 4 || inBar === 12) hit(next, 0.12, 0.09, 1800);                                         // snare
-        if (s >= 120 && s % 2 === 0) hit(next, 0.07, 0.07, 1200);                                 // a fill into the next time round
+        if (s >= loop - 8 && (s % 2 === 0 || tune.gallop)) hit(next, 0.07, 0.07, 1200);                                 // a fill into the next time round
         next += s16; step++;
       }
     };
