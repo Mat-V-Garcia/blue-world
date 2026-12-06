@@ -171,9 +171,11 @@ test('Hard: Papa Gator is the Inverted Papa Gator, and no other level changes', 
   assert.equal(invertedAt(papa), false);
 });
 
-test('the Inverted Papa Gator: quicker, less warning, less time on his back; his ten babies are quicker too', () => {
+test('the Inverted Papa Gator: 25 landings, quicker, less warning, less time on his back; his ten babies are quicker too', () => {
   const p = harderBoss(PAPA_BOSS);
-  assert.equal(p.health, 20);
+  assert.equal(PAPA_BOSS.health, 20);
+  assert.equal(p.health, 25);
+  assert.equal(bossAt(p, 'hard').health, 25);
   assert.deepEqual(Object.keys(p.tune).sort(), Object.keys(FACTORS.papa).sort());
   assert.deepEqual([p.tune.WALK, p.tune.SNAP_WINDUP, p.tune.SWEEP_WINDUP, p.tune.FLUSTER], [3.12, 0.64, 0.77, 2.63]);
   assert.ok(p.tune.WALK < 5.5 && p.tune.CROSS_WALK < 5.5); // still slower than the lizard walks

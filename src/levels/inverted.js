@@ -18,6 +18,8 @@ export const LOVE_BUGS = { every: 2 };
 
 // Bosses take this many more landings to beat: none, every boss takes ten. They are harder another way:
 export const EXTRA_HEALTH = 0;
+// ...except the Inverted Papa Gator, who takes 25 (the regular one takes 20): Mathew's call.
+export const HEALTH = { papa: 25 };
 // each of their own numbers is multiplied by the factor here. Above 1 is faster or
 // further; below 1 is a shorter wait: less warning before an attack, and less time to
 // jump on their back afterwards.
@@ -78,7 +80,7 @@ export function harderBoss(boss) {
   const tune = {};
   for (const [k, f] of Object.entries(FACTORS[kind])) tune[k] = round(base[k] * f);
   Object.assign(tune, SET[kind]);
-  return { ...boss, health: (boss.health ?? base.HEALTH) + EXTRA_HEALTH, tune, ...(DARK[kind] && { dark: true }) };
+  return { ...boss, health: HEALTH[kind] ?? (boss.health ?? base.HEALTH) + EXTRA_HEALTH, tune, ...(DARK[kind] && { dark: true }) };
 }
 
 // What a level's build() returned, with its enemies and its boss made harder.
