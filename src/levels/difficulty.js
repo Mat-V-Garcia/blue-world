@@ -12,8 +12,11 @@ import { LOVE } from '../loveBugs.js';
 // than the inverted one on Normal.
 //
 // Normal has no numbers: it is the game as it has always been, and nothing is touched.
-// Hard is not made yet (`soon`: it shows on the picker but cannot be picked). To make it,
-// give it the same numbers as Beginner, the other way round, and take `soon` away.
+// Hard keeps Normal's enemies and bosses. What it changes is the lizard's own rules (a
+// shorter life bar, love bugs that are gone sooner) and the last boss: `inverts` names the
+// levels that are played as their inverted selves (colour-flipped and made harder by
+// ./inverted.js), so on Hard Papa Gator is the Inverted Papa Gator.
+// (A difficulty marked `soon` shows on the picker but cannot be picked.)
 //
 //   small:  small enemies (tarantulas, pigeons, kittens, baby alligator lizards). Their
 //           speed and how far off they notice the lizard are multiplied; `fewer` is how
@@ -22,7 +25,8 @@ import { LOVE } from '../loveBugs.js';
 //   health: a boss's landings to beat it, multiplied (ten becomes six).
 //   boss:   each boss's own numbers, multiplied. Below 1 is slower; above 1 is a longer
 //           wait: more warning before an attack, more time to jump on its back afterwards.
-//   hearts: the lizard's own rules. `safe`: how long it is safe after a hit, multiplied.
+//   hearts: the lizard's own rules. `lives`: how many hits the life bar lasts.
+//           `safe`: how long it is safe after a hit, multiplied.
 //           `bugLife`: how much life one love bug gives back (hitting an enemy brings
 //           one out: see ../loveBugs.js). `bugStay`: seconds it stays out before it disappears.
 export const DIFFICULTIES = {
@@ -56,7 +60,11 @@ export const DIFFICULTIES = {
     hearts: { safe: 1.5, bugLife: 2, bugStay: 10 },
   },
   normal: { label: 'Normal', note: 'The game as it was made' },
-  hard: { label: 'Hard', note: 'Coming soon', soon: true },
+  hard: {
+    label: 'Hard', note: 'Six lives, quick love bugs, and the Inverted Papa Gator',
+    hearts: { lives: 6, bugStay: 3 },
+    inverts: ['Papa Gator'],
+  },
 };
 export const DEFAULT = 'normal';
 
@@ -107,7 +115,17 @@ export function bossAt(boss, id = DEFAULT) {
 
 // The lizard's own rules at this difficulty (see MAX_HEARTS in main.js and loveRules() in ../loveBugs.js).
 export function heartsAt(id = DEFAULT) {
-  return { safe: 1, bugLife: LOVE.LIFE, bugStay: LOVE.STAY, ...DIFFICULTIES[id]?.hearts };
+  return { lives: 10, safe: 1, bugLife: LOVE.LIFE, bugStay: LOVE.STAY, ...DIFFICULTIES[id]?.hearts };
+}
+
+// Is this level (an entry of LEVELS) played inverted at this difficulty? The inverted
+// levels always are; a difficulty can turn others (see `inverts`).
+export function invertedAt(level, id = DEFAULT) {
+  return !!level.inverted || !!DIFFICULTIES[id]?.inverts?.includes(level.name);
+}
+// ...and what it is called then.
+export function nameAt(level, id = DEFAULT) {
+  return !level.inverted && invertedAt(level, id) ? `Inverted ${level.name}` : level.name;
 }
 
 // What a level's build() returned, with its enemies and its boss set for this difficulty.

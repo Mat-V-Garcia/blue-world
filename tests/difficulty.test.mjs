@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DIFFICULTIES, DEFAULT, difficulty, setDifficulty, withDifficulty, enemiesAt, bossAt, heartsAt } from '../src/levels/difficulty.js';
+import { DIFFICULTIES, DEFAULT, difficulty, setDifficulty, withDifficulty, enemiesAt, bossAt, heartsAt, invertedAt, nameAt } from '../src/levels/difficulty.js';
 import { harder, harderEnemies, harderBoss } from '../src/levels/inverted.js';
 import { BOSS } from '../src/boss.js';
 import { FALCON } from '../src/falcon.js';
@@ -13,24 +13,25 @@ const store = (v) => { const m = new Map(v ? [['blueworld.difficulty', v]] : [])
 const PIGEONS = { kind: 'pigeon', count: 6, chaseSpeed: 3.4, notice: 8, radius: 0.6 };
 const KITTENS = { kind: 'kitten', count: 5, chaseSpeed: 6, notice: 9, defeatable: false };
 
-test('there are three difficulties: Beginner, Normal (the default) and Hard, which is not made yet', () => {
+test('there are three difficulties, all of them playable: Beginner, Normal (the default) and Hard', () => {
   assert.deepEqual(Object.keys(DIFFICULTIES), ['beginner', 'normal', 'hard']);
   assert.equal(DEFAULT, 'normal');
-  assert.equal(DIFFICULTIES.hard.soon, true);
-  assert.ok(!DIFFICULTIES.beginner.soon && !DIFFICULTIES.normal.soon);
+  for (const d of Object.values(DIFFICULTIES)) assert.ok(!d.soon && d.label && d.note);
 });
 
-test('the choice is remembered; nothing chosen, nonsense or Hard all mean Normal', () => {
+test('the choice is remembered; nothing chosen or nonsense means Normal', () => {
   assert.equal(difficulty(store()), 'normal');
   assert.equal(difficulty(store('beginner')), 'beginner');
-  assert.equal(difficulty(store('hard')), 'normal');
+  assert.equal(difficulty(store('hard')), 'hard');
   assert.equal(difficulty(store('toString')), 'normal');
   assert.equal(difficulty({ getItem() { throw new Error('private mode'); } }), 'normal');
   const s = store();
   assert.equal(setDifficulty('beginner', s), true);
   assert.equal(difficulty(s), 'beginner');
-  assert.equal(setDifficulty('hard', s), false); // cannot be picked yet
-  assert.equal(difficulty(s), 'beginner');
+  assert.equal(setDifficulty('hard', s), true);
+  assert.equal(difficulty(s), 'hard');
+  assert.equal(setDifficulty('harder', s), false); // no such thing
+  assert.equal(difficulty(s), 'hard');
   assert.equal(setDifficulty('normal', s), true);
   assert.equal(difficulty(s), 'normal');
 });
@@ -42,7 +43,7 @@ test('Normal changes nothing at all: the same world, the same numbers', () => {
   assert.equal(enemiesAt(PIGEONS, 'normal'), PIGEONS);
   assert.equal(enemiesAt(undefined, 'normal').kind, 'tarantula');
   assert.equal(bossAt(CAT_BOSS, 'normal'), CAT_BOSS);
-  assert.deepEqual(heartsAt('normal'), { safe: 1, bugLife: 1, bugStay: 5 });
+  assert.deepEqual(heartsAt('normal'), { lives: 10, safe: 1, bugLife: 1, bugStay: 5 });
   // an inverted level on Normal is exactly what harder() makes it
   const inv = harder(world);
   assert.equal(withDifficulty(inv, 'normal'), inv);
@@ -108,7 +109,7 @@ test('Beginner: every boss takes fewer landings, warns for longer and stays down
 });
 
 test('Beginner: the lizard is safe for longer after a hit and its love bugs give more life and stay longer', () => {
-  assert.deepEqual(heartsAt('beginner'), { safe: 1.5, bugLife: 2, bugStay: 10 });
+  assert.deepEqual(heartsAt('beginner'), { lives: 10, safe: 1.5, bugLife: 2, bugStay: 10 });
 });
 
 test('inverted on Beginner sits in between: harder than regular Beginner, easier than inverted Normal', () => {
@@ -141,6 +142,49 @@ test('withDifficulty() changes only the enemies and the boss', () => {
   assert.equal(w.enemies.count, 3);
   assert.equal('boss' in w, false);
   assert.equal(withDifficulty({ ...world, boss: { kind: 'cat', health: 10 } }, 'beginner').boss.health, 6);
-  // a difficulty with no numbers yet (Hard) leaves the world alone
+  // Hard has no numbers for enemies or bosses: it leaves the world alone
   assert.equal(withDifficulty(world, 'hard'), world);
+});
+
+import { LEVELS } from '../src/levels/index.js';
+import { loveRules } from '../src/loveBugs.js';
+import { LOVE_BUGS, FACTORS } from '../src/levels/inverted.js';
+
+test('Hard: six lives, and a love bug is gone in three seconds', () => {
+  assert.deepEqual(heartsAt('hard'), { lives: 6, safe: 1, bugLife: 1, bugStay: 3 });
+  assert.deepEqual(loveRules({ ease: heartsAt('hard') }), { life: 1, stay: 3, every: 1, max: 3 });
+  // the enemies and the bosses are Normal's
+  assert.equal(enemiesAt(PIGEONS, 'hard'), PIGEONS);
+  assert.equal(bossAt(CAT_BOSS, 'hard'), CAT_BOSS);
+});
+
+test('Hard: Papa Gator is the Inverted Papa Gator, and no other level changes', () => {
+  const papa = LEVELS.at(-1);
+  assert.equal(papa.name, 'Papa Gator');
+  for (const l of LEVELS) {
+    assert.equal(invertedAt(l, 'normal'), !!l.inverted);
+    assert.equal(invertedAt(l, 'beginner'), !!l.inverted);
+    assert.equal(invertedAt(l, 'hard'), !!l.inverted || l === papa);
+    assert.equal(nameAt(l, 'normal'), l.name);
+    assert.equal(nameAt(l, 'hard'), l === papa ? 'Inverted Papa Gator' : l.name);
+  }
+  assert.equal(invertedAt(papa), false);
+});
+
+test('the Inverted Papa Gator: quicker, less warning, less time on his back; his ten babies are quicker too', () => {
+  const p = harderBoss(PAPA_BOSS);
+  assert.equal(p.health, 20);
+  assert.deepEqual(Object.keys(p.tune).sort(), Object.keys(FACTORS.papa).sort());
+  assert.deepEqual([p.tune.WALK, p.tune.SNAP_WINDUP, p.tune.SWEEP_WINDUP, p.tune.FLUSTER], [3.12, 0.64, 0.77, 2.63]);
+  assert.ok(p.tune.WALK < 5.5 && p.tune.CROSS_WALK < 5.5); // still slower than the lizard walks
+  assert.ok(p.tune.FLUSTER >= 2.5);                         // still time to jump on his back
+  assert.equal(p.text, PAPA_BOSS.text);
+  assert.equal('dark' in p, false);
+  const b = harderEnemies(BABIES);
+  assert.deepEqual([b.count, b.chaseSpeed, b.waves], [10, 4.25, true]);
+  // on Hard nothing eases him: he is exactly what harder() makes him
+  const world = { enemies: BABIES, boss: PAPA_BOSS }, inv = harder(world);
+  assert.equal(withDifficulty(inv, 'hard'), inv);
+  // only every second hit brings a love bug out, as on the other inverted levels
+  assert.equal(loveRules({ inverted: LOVE_BUGS, ease: heartsAt('hard') }).every, 2);
 });

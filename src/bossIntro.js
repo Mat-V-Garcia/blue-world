@@ -33,6 +33,7 @@ export const INTROS = {
   },
   papa: { // he wakes up where he lies, so the camera only has to find him
     line: 'He only wants his babies safe',
+    invertedLine: 'Red all over, and much harder to fool',
     dist: 14, height: 1.8, lookUp: 1.6,
   },
 };

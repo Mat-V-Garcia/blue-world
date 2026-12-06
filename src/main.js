@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { terrainHeight, footprint, clampToWorld } from './world.js';
 import { LEVELS, INVERTED_FROM, FINALE_FROM, levelLabel, currentLevelId, unlockedLevel, unlockLevel, unlockAll, migrateUnlocks } from './levels/index.js';
 import { harder, LOVE_BUGS } from './levels/inverted.js';
-import { DIFFICULTIES, difficulty, setDifficulty, withDifficulty, heartsAt } from './levels/difficulty.js';
+import { DIFFICULTIES, difficulty, setDifficulty, withDifficulty, heartsAt, invertedAt, nameAt } from './levels/difficulty.js';
 import { loadKittenModel, createSimpleKitten } from './kittenModel.js';
 import { loadPigeonModel, createSimplePigeon } from './pigeonModel.js';
 import { createLizard } from './lizard.js';
@@ -153,11 +153,12 @@ let collected = 0;
 // Boss level only: the giant tarantula, the storm it brings, and bits of web
 let boss = null, storm = null, stuckTold = false, strands = null;
 const splats = [];
-// Health: a life bar that lasts ten hits. A touch costs one. It does not refill by itself:
+// Health: a life bar that lasts ten hits (six on Hard). A touch costs one. It does not refill by itself:
 // hitting an enemy brings a love bug out, and collecting it gives life back (./loveBugs.js).
-// (Beginner is safe for longer after a hit, and its love bugs give more and stay longer: see ./levels/difficulty.js.)
+// (Beginner is safe for longer after a hit, and its love bugs give more and stay longer; on Hard they
+// are gone sooner: see ./levels/difficulty.js.)
 const DIFFICULTY = difficulty(), EASE = heartsAt(DIFFICULTY);
-const MAX_HEARTS = 10, INVULN_TIME = 1.6 * EASE.safe;
+const MAX_HEARTS = EASE.lives, INVULN_TIME = 1.6 * EASE.safe;
 let hearts = MAX_HEARTS, invuln = 0;
 let biteT = 0, biteCD = 0, bitePressed = false;
 let tailPressed = false, scareT = 0; // scareT: how long the current push-ups have gone on
@@ -170,6 +171,8 @@ const camDir = new THREE.Vector3();
 migrateUnlocks(); // before anything asks which levels are open
 const LEVEL_ID = currentLevelId();
 const LEVEL = LEVELS[LEVEL_ID - 1];
+// Played inverted (colour-flipped and harder)? The inverted levels are; on Hard, so is Papa Gator.
+const INVERTED = invertedAt(LEVEL, DIFFICULTY), LEVEL_NAME = nameAt(LEVEL, DIFFICULTY);
 
 // enemy kind -> [load the 3D model, make the simple stand-in]
 const ENEMY_MODELS = {
@@ -183,8 +186,8 @@ const ENEMY_MODELS = {
 async function init() {
   setupTitle();
   const levelModule = await LEVEL.load();
-  world = await levelModule.build(scene, { inverted: !!LEVEL.inverted });
-  if (LEVEL.inverted) world = harder(world); // faster, sharper enemies and a tougher boss
+  world = await levelModule.build(scene, { inverted: INVERTED });
+  if (INVERTED) world = harder(world); // faster, sharper enemies and a tougher boss
   world = withDifficulty(world, DIFFICULTY); // Beginner: slower, fewer enemies and a gentler boss (Normal: no change)
   if (world.horizonColor) scene.fog.color.copy(world.horizonColor);
   try {
@@ -233,7 +236,7 @@ async function init() {
     }
     const createFoe = { falcon: createFalcon, cat: createMamaCat, papa: createPapaGator }[world.boss.kind] ?? createBoss;
     boss = createFoe(scene, world.colliders, makeBoss, bossCfg);
-    document.querySelector('#bossbar span').textContent = world.boss.text.name;
+    document.querySelector('#bossbar span').textContent = LEVEL_NAME === LEVEL.name ? world.boss.text.name : LEVEL_NAME;
     storm = createStorm(scene, { sky: world.sky, fog: scene.fog, hemi, sun, lightning: world.boss.lightning });
     document.body.classList.add('boss');
     // web strands shown round the lizard while it is webbed
@@ -242,7 +245,7 @@ async function init() {
     lizard.root.add(strands);
   }
   // Love bugs: none to begin with; one comes out each time the lizard hits an enemy (loveBugOut).
-  loveBugs = createLoveBugs(scene, loveRules({ inverted: LEVEL.inverted ? LOVE_BUGS : null, ease: EASE }), (o) => {
+  loveBugs = createLoveBugs(scene, loveRules({ inverted: INVERTED ? LOVE_BUGS : null, ease: EASE }), (o) => {
     flip.markUnflipped(scene, o); // they stay red in the flipped world, like the hearts they give
     if (world.boss?.dark) flip.markDark(scene, o); // ...and can be found when the lights are out
   });
@@ -286,7 +289,7 @@ function reset() {
   boss?.reset();
   storm?.reset();
   stuckTold = false;
-  setFlipped(!!LEVEL.inverted); // the inverted levels are colour-flipped from start to finish
+  setFlipped(INVERTED); // the inverted levels are colour-flipped from start to finish
   drawBoss();
 }
 
@@ -302,7 +305,8 @@ function drawBoss() {
 
 function drawHearts() {
   const left = Math.max(0, hearts);
-  $('hearts').innerHTML = `<span class="heart">♥</span><div class="track"><div class="fill${left <= 3 ? ' low' : ''}" style="width:${left / MAX_HEARTS * 100}%"></div></div>`;
+  $('hearts').innerHTML = `<span class="heart">♥</span><div class="track"><div class="fill${left <= MAX_HEARTS * 0.3 ? ' low' : ''}" style="width:${left / MAX_HEARTS * 100}%"></div></div>`;
+  $('hearts').style.setProperty('--lives', MAX_HEARTS); // the bar is as long as its lives
   $('hearts').setAttribute('aria-label', `Life: ${left} of ${MAX_HEARTS}`);
 }
 
@@ -351,7 +355,7 @@ function getHurt(from, held = false) {
       $('flash').classList.remove('show');
     }, 450);
   } else {
-    toast(hearts <= 4 ? 'Ouch! Jump on an enemy for a love bug' : 'Ouch!');
+    toast(hearts <= MAX_HEARTS * 0.4 ? 'Ouch! Jump on an enemy for a love bug' : 'Ouch!');
   }
 }
 
@@ -359,7 +363,7 @@ function getHurt(from, held = false) {
 // when the level is inverted). A boss level, until the boss comes out: the waiting tune, fuller
 // the more pebbles are found.
 function waitMusic() {
-  if (!boss) { music.start(LEVEL.inverted ? 'exploreDark' : 'explore'); return; }
+  if (!boss) { music.start(INVERTED ? 'exploreDark' : 'explore'); return; }
   if (boss.state !== 'hidden') return;
   music.start('wait');
   music.build(collected / TOTAL);
@@ -391,14 +395,14 @@ function goToLevel(id, autostart) {
 
 // Title screen: this level's name, story and picture, plus a picker for unlocked levels.
 function setupTitle() {
-  document.title = LEVEL_ID === 1 || LEVEL.name === 'Blue World' ? 'Blue World' : `Blue World · ${LEVEL.name}`;
-  $('level-name').textContent = `${levelLabel(LEVEL)} · ${LEVEL.name}`;
+  document.title = LEVEL_ID === 1 || LEVEL.name === 'Blue World' ? 'Blue World' : `Blue World · ${LEVEL_NAME}`;
+  $('level-name').textContent = `${levelLabel(LEVEL)} · ${LEVEL_NAME}`;
   $('level-intro').textContent = LEVEL.intro;
   $('hint').textContent = LEVEL.hint;
   $('help').textContent = LEVEL.help;
   $('help-touch').textContent = LEVEL.helpTouch;
   document.querySelector('#title .art').style.backgroundImage = `url('${LEVEL.title}')`;
-  document.querySelector('#title .art').classList.toggle('inverted', !!LEVEL.inverted); // the picture flips too
+  document.querySelector('#title .art').classList.toggle('inverted', INVERTED); // the picture flips too
   document.querySelector('#title .art').classList.toggle('blue', LEVEL.titleTint === 'blue'); // ...or turns blue
   const open = unlockedLevel();
   const button = (l) => {
@@ -480,9 +484,9 @@ function startIntro() {
   introFocus.set(boss.pos.x, boss.pos.y + shot.lookUp, boss.pos.z);
   state = 'intro';
   touch.releaseAll(); // the touch buttons hide: let go of the stick so it isn't left held
-  $('cine-name').textContent = LEVEL.name;
-  $('cine-line').textContent = LEVEL.inverted ? shot.invertedLine : shot.line;
-  $('cine').classList.toggle('inverted', !!LEVEL.inverted);
+  $('cine-name').textContent = LEVEL_NAME;
+  $('cine-line').textContent = INVERTED ? shot.invertedLine : shot.line;
+  $('cine').classList.toggle('inverted', INVERTED);
   $('cine').classList.remove('card');
   document.body.classList.add('cine');
 }
