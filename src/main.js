@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { terrainHeight, footprint } from './world.js';
-import { LEVELS, INVERTED_FROM, FINALE_FROM, levelLabel, currentLevelId, unlockedLevel, unlockLevel, migrateUnlocks } from './levels/index.js';
+import { LEVELS, INVERTED_FROM, FINALE_FROM, levelLabel, currentLevelId, unlockedLevel, unlockLevel, unlockAll, migrateUnlocks } from './levels/index.js';
 import { harder } from './levels/inverted.js';
 import { loadKittenModel, createSimpleKitten } from './kittenModel.js';
 import { loadPigeonModel, createSimplePigeon } from './pigeonModel.js';
@@ -377,6 +377,18 @@ function setupTitle() {
   });
   $('levels').classList.toggle('hidden', LEVELS.length < 2);
 }
+
+// A way in for testing: three quick clicks (or taps) on the "B" of "Blue World" open every level.
+let secretClicks = 0, secretTimer;
+$('secret-b').addEventListener('click', () => {
+  clearTimeout(secretTimer);
+  secretTimer = setTimeout(() => { secretClicks = 0; }, 1500);
+  if (++secretClicks < 3) return;
+  secretClicks = 0;
+  unlockAll();
+  setupTitle();
+  toast('Every level is unlocked!');
+});
 
 let toastTimer;
 function toast(msg) {

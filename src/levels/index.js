@@ -141,6 +141,8 @@ export function unlockedLevel() {
 export function unlockLevel(id) {
   try { if (id > unlockedLevel()) localStorage.setItem(KEY, String(id)); } catch { /* private mode etc. */ }
 }
+// For testing: every level open at once (three quick clicks on the "B" of the title).
+export function unlockAll() { unlockLevel(LEVELS.length); }
 // Level 3 arrived after people had already finished Level 2, and the game never recorded
 // "Level 2 finished" (there was nothing to unlock). So, once per browser, anyone who has
 // Level 2 open gets Level 3 too instead of having to replay Level 2.
