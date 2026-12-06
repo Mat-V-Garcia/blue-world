@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { untangle } from './jaw.js';
 
 // Realistic western fence lizard: Magnific 3D Generator (Tripo P1, rigged) model.
 // The GLB faces +X with Y up and is ~1 unit long; we turn it to face +Z (the game's
@@ -13,9 +14,14 @@ const Y = new THREE.Vector3(0, 1, 0);
 const X = new THREE.Vector3(1, 0, 0);   // model's head-to-tail axis (head at +X)
 const Z = new THREE.Vector3(0, 0, 1);   // model's right side
 
+// the top bones of each leg (the hind left one has a second chain of bones, bone_80, sharing its skin)
+const LEGS = [['tripo0_Right_Limb_0'], ['tripo0_Left_Limb_0'], ['tripo1_Right_Limb_0'], ['tripo1_Left_Limb_0', 'bone_80']];
+
 export async function createLizardModel(url = '/assets/lizard.glb') {
   const gltf = await new GLTFLoader().loadAsync(url);
   const model = gltf.scene;
+  // toes the rig hung partly on another leg's bones stretched into spikes as the legs moved apart
+  untangle(model, LEGS);
 
   model.traverse((o) => {
     if (o.isMesh) {
@@ -87,12 +93,12 @@ export async function createLizardModel(url = '/assets/lizard.glb') {
     { bone: get('tripo1_Left_Limb_0'), knee: get('tripo1_Left_Limb_1'), side: -1, front: false, pair: 0 },
   ];
   // Tripo added a duplicate hind-left chain (bone_80..83); move it with the real one.
-  const dupHind = get('bone_80');
+  const dupHind = get('bone_80'), dupKnee = get('bone_81');
   const spine = get('tripoSpine_0'), chest = get('tripoSpine_1');
   const pelvisTail = get('bone_1');
   const tail = ['bone_2', 'bone_3', 'tripoTail_0', 'tripoTail_1', 'tripoTail_2', 'tripoTail_3'].map(get).filter(Boolean);
   const neck = get('tripoHead_2'), snout = get('tripoHead_3');
-  [...legs.flatMap((l) => [l.bone, l.knee]), dupHind, spine, chest, pelvisTail, neck, snout, ...tail].forEach(prep);
+  [...legs.flatMap((l) => [l.bone, l.knee]), dupHind, dupKnee, spine, chest, pelvisTail, neck, snout, ...tail].forEach(prep);
 
   let phase = 0, idleT = 0, pushT = 0, sway = 0;
 
@@ -110,6 +116,7 @@ export async function createLizardModel(url = '/assets/lizard.glb') {
       const gait = THREE.MathUtils.lerp(sway, moving ? 1 : 0, Math.min(1, dt * 8));
       sway = gait;
 
+      const bend = Math.sin(phase) * 0.18 * gait; // the body's sideways S-curve (below)
       // ---- Legs: sprawled lizard gait (swing around vertical, lift around body axis)
       for (const l of legs) {
         const s = Math.sin(phase + l.pair) * gait;
@@ -117,12 +124,15 @@ export async function createLizardModel(url = '/assets/lizard.glb') {
         const swing = (l.front ? 0.55 : 0.6) * s * l.side;          // + = forward for right legs
         const raise = (airborne ? 0.45 : lift * 0.45) * -l.side;     // lift foot off the ground
         pose(l.bone, [[Y, swing], [X, raise]]);
-        pose(l.knee, [[X, (airborne ? 0.3 : lift * 0.35) * -l.side]]);
-        if (!l.front && l.side < 0 && dupHind) pose(dupHind, [[Y, swing], [X, raise]]);
+        const bendKnee = (airborne ? 0.3 : lift * 0.35) * -l.side;
+        pose(l.knee, [[X, bendKnee]]);
+        // the duplicate chain shares the skin of that leg and foot: unless its knee bends
+        // too, half of the foot stays straight and its claws stick out
+        // (the real leg hangs off the spine and bends with it; the duplicate hangs off the root)
+        if (!l.front && l.side < 0) { pose(dupHind, [[Y, swing], [X, raise], [Y, bend]]); pose(dupKnee, [[X, bendKnee]]); }
       }
 
       // ---- Body S-curve wiggle (lizards bend sideways as they run)
-      const bend = Math.sin(phase) * 0.18 * gait;
       pose(spine, [[Y, bend]]);
       pose(chest, [[Y, bend * 0.6]]);
       pose(pelvisTail, [[Y, -bend * 0.8]]);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { extendChain } from './jaw.js';
+import { extendChain, rehome, untangle } from './jaw.js';
 
 // Papa Gator: a grown-up alligator lizard (long and slim, with a wedge-shaped head,
 // a banded brown back and a very long tail). Magnific 3D model, Tripo P1, rigged.
@@ -26,6 +26,7 @@ export const PAPA_RIG = {
   chest: ['tripoSpine_2', 'tripoSpine_3'], // bending these lowers his chest and head to the ground
   jaw: 'tripoHead_4',
   tongue: 'tripoHead_9', // near its tip
+  strayClaw: ['tripoTail_3', 'bone_56'], // Tripo hung a claw of his right hind foot on a tail bone: it belongs to that leg
 };
 
 const Y = new THREE.Vector3(0, 1, 0);
@@ -50,6 +51,8 @@ export async function loadPapaGatorModel(url = '/assets/papagator.glb') {
   const F = headAt && tailAt ? headAt.clone().sub(tailAt).setY(0).normalize() : new THREE.Vector3(0, 0, 1); // forward, in the model's own space
   const S = new THREE.Vector3().crossVectors(Y, F);                                                       // across him: turning a bone about this by a positive angle tips it nose-down (checked in the game)
   const facing = Math.atan2(F.x, F.z);
+  rehome(source, { from: PAPA_RIG.strayClaw[0], under: PAPA_RIG.strayClaw[1] }); // a claw that would stay behind when he steps
+  untangle(source, PAPA_RIG.legs.map((l) => [l[0]]));                           // toes hung partly on another leg's bones
   const tailNames = [...PAPA_RIG.tail, ...extendChain(source, { F, from: PAPA_RIG.tail[PAPA_RIG.tail.length - 1], count: PAPA_RIG.tailMore })]; // a tail that bends all the way down
   // size: measured with the model turned to face +Z
   const probe = new THREE.Group();

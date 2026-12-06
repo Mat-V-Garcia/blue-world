@@ -5,7 +5,7 @@ const REGULAR = [
   {
     id: 1,
     name: 'The Desert',
-    intro: 'You are a tiny western fence lizard. Somewhere out in the dunes, ten golden pebbles are glinting in the sun. Find them all!',
+    intro: 'You are Jeremy Dibbels, a tiny western fence lizard. Somewhere out in the dunes, ten golden pebbles are glinting in the sun. Find them all!',
     title: '/assets/title.jpg',
     hint: 'WASD move · Mouse look · Space jump (land on enemies!) · F bite · Q drop tail · Shift sprint · E push-ups',
     help: 'Climb almost anything · Jump on enemies or bite them with F · Q drops your tail to distract them · Click the game to look around',
@@ -17,7 +17,7 @@ const REGULAR = [
     boss: true, // collecting the pebbles wakes the boss; the level is won by beating it
     icon: '🕷',
     name: 'The Giant Tarantula',
-    intro: 'Ten golden pebbles lie in a quiet desert arena. But something huge is sleeping under the sand, and the last pebble will wake it. Only one small lizard can send it back!',
+    intro: 'Ten golden pebbles lie in a quiet desert arena. But something huge is sleeping under the sand, and the last pebble will wake it. Only Jeremy Dibbels can send it back!',
     title: '/assets/title-boss.jpg',
     hint: 'Collect the 10 pebbles to wake the boss · Dodge its lunge · Jump on its back while its fangs are stuck · Q drop tail to trick it',
     help: 'Collect all ten pebbles and the giant tarantula comes out · Dodge its lunge, then jump on its back while its fangs are stuck · Q drops your tail to trick it · Rocks block its webs',

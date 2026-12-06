@@ -9,6 +9,10 @@ import * as THREE from 'three';
 //    and hands it everything the old jaw bones carried.
 //  - extendChain(): a tail whose bones stop part of the way along is stiff from there on.
 //    This adds more bones to the end of it.
+//  - untangle(): skin on one leg partly carried by a bone of another leg goes to its own leg.
+//  - rehome(): a few stray bits of skin can be hung on the wrong bone (a claw on a tail
+//    bone, so it stays behind when the foot steps). This hands them to the nearest bone
+//    of the limb they belong to.
 //
 // F is the way the model faces, in its own space (unit vector).
 
@@ -155,4 +159,78 @@ export function extendChain(source, { F, from: fromName, count }) {
   }
   skinIndex.needsUpdate = true; skinWeight.needsUpdate = true;
   return names;
+}
+
+// rehome(source, { from, under }): skin that the bone `from` carries but that lies nearer to
+// a bone of the limb starting at `under` goes to that nearer bone. Returns how many
+// vertices moved.
+export function rehome(source, { from: fromName, under: underName }) {
+  const mesh = skinOf(source);
+  if (!mesh) return 0;
+  const geo = mesh.geometry, pos = geo.attributes.position;
+  const skinIndex = geo.attributes.skinIndex, skinWeight = geo.attributes.skinWeight;
+  const bones = mesh.skeleton.bones;
+  const fromAt = bones.findIndex((b) => b.name === fromName);
+  const limbRoot = bones.find((b) => b.name === underName);
+  if (fromAt < 0 || !limbRoot) return 0;
+  const limb = [];
+  limbRoot.traverse((o) => { const at = bones.indexOf(o); if (at >= 0) limb.push([at, o.getWorldPosition(new THREE.Vector3())]); });
+  const home = bones[fromAt].getWorldPosition(new THREE.Vector3());
+  const p = new THREE.Vector3();
+  let moved = 0;
+  for (let i = 0; i < pos.count; i++) {
+    for (let k = 0; k < 4; k++) {
+      if (skinIndex.getComponent(i, k) !== fromAt || skinWeight.getComponent(i, k) === 0) continue;
+      p.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+      let best = -1, near = p.distanceTo(home);
+      for (const [at, where] of limb) { const d = p.distanceTo(where); if (d < near) { near = d; best = at; } }
+      if (best >= 0) { skinIndex.setComponent(i, k, best); moved++; }
+    }
+  }
+  if (moved) skinIndex.needsUpdate = true;
+  return moved;
+}
+
+// untangle(source, limbs): each limb is a list of the names of its top bones. Skin on one leg
+// that is partly carried by a bone of another leg (a toe hung on the other foot stretches
+// into a spike as the feet move apart) is handed to the nearest bone of the leg it is on.
+// Which leg that is goes by where the skin is, since the weights are what is wrong. Only a
+// bone more than twice as far away as the leg's own nearest bone counts as another leg's,
+// so skin on the body between two legs keeps both. Returns how many vertices changed.
+export function untangle(source, limbs) {
+  const mesh = skinOf(source);
+  if (!mesh) return 0;
+  const geo = mesh.geometry, pos = geo.attributes.position;
+  const skinIndex = geo.attributes.skinIndex, skinWeight = geo.attributes.skinWeight;
+  const bones = mesh.skeleton.bones;
+  const limbOf = new Array(bones.length).fill(-1);
+  const where = bones.map((b) => b.getWorldPosition(new THREE.Vector3()));
+  limbs.forEach((roots, l) => roots.forEach((name) => {
+    bones.find((b) => b.name === name)?.traverse((o) => { const at = bones.indexOf(o); if (at >= 0) limbOf[at] = l; });
+  }));
+  const p = new THREE.Vector3();
+  let changed = 0;
+  for (let i = 0; i < pos.count; i++) {
+    let onLimb = false;
+    for (let k = 0; k < 4; k++) if (skinWeight.getComponent(i, k) > 0 && limbOf[skinIndex.getComponent(i, k)] >= 0) onLimb = true;
+    if (!onLimb) continue;
+    p.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+    let home = -1, near = Infinity;
+    for (let b = 0; b < bones.length; b++) {
+      if (limbOf[b] < 0) continue;
+      const d = p.distanceTo(where[b]);
+      if (d < near) { near = d; home = b; }
+    }
+    let moved = false;
+    for (let k = 0; k < 4; k++) {
+      const at = skinIndex.getComponent(i, k);
+      if (skinWeight.getComponent(i, k) === 0 || limbOf[at] < 0 || limbOf[at] === limbOf[home]) continue;
+      if (p.distanceTo(where[at]) <= near * 2) continue;
+      skinIndex.setComponent(i, k, home);
+      moved = true;
+    }
+    if (moved) changed++;
+  }
+  if (changed) skinIndex.needsUpdate = true;
+  return changed;
 }
