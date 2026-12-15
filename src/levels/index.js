@@ -120,8 +120,23 @@ const FINALE = [
 ];
 
 export const LEVELS = [...REGULAR, ...INVERTED, ...FINALE];
-// How many levels have to be open before each row of the level picker is: the inverted
-// row opens when Mama Cat (the last regular level) is beaten, the finale after her red twin.
+
+// The map room: where a level is chosen (what the game opens on). Not one of LEVELS, but
+// main.js builds it like one. What is in it and where: ../hubLayout.js.
+export const HUB = {
+  id: 0,
+  hub: true,
+  name: 'Blue World',
+  tagline: 'Starring Jeremy Dibbels, a tiny western fence lizard', // under the name on the title screen
+  intro: 'Walk onto a level to choose it. The portals on the back wall lead to the Inverted World and to Blue World, once you have opened them.',
+  title: '/assets/title.jpg',
+  hint: 'WASD move · Mouse look · Stand on a level and press Enter to play · Walk into a portal to go through',
+  help: 'Press Enter or click Play · In the map room, walk onto a level to choose it',
+  helpTouch: 'Tap Play · In the map room, walk onto a level to choose it',
+  load: () => import('./hub.js'),
+};
+// How many levels have to be open before each portal in the map room is: the Inverted World
+// opens when Mama Cat (the last regular level) is beaten, Blue World after her red twin.
 export const INVERTED_FROM = INVERTED[0].id, FINALE_FROM = FINALE[0].id;
 
 // What a level is called on screen: the boss has no number, so the levels after it

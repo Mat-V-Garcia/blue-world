@@ -23,6 +23,15 @@
     <div class="bossbar hidden" id="bossbar"><span>Giant Tarantula</span><div class="track"><div class="fill" id="bossfill"></div></div></div>
     <div class="hint" id="hint"></div>
     <div class="toast" id="toast"></div>
+    <button id="map" aria-label="Back to the map">Map</button>
+  </div>
+
+  <!-- The map room: what the lizard is standing on (a level, the difficulty signpost, a closed portal) -->
+  <div id="spot" class="hidden" aria-live="polite">
+    <p class="level" id="spot-name"></p>
+    <p id="spot-text"></p>
+    <div id="spot-go"><button id="spot-play">Play</button><span class="mouse-only">or press Enter</span></div>
+    <div class="difficulty" id="difficulty" role="group" aria-label="Difficulty"></div>
   </div>
 
   <div id="title" class="screen">
@@ -32,9 +41,7 @@
       <p class="level" id="level-name">Level 1 · The Desert</p>
       <p id="level-intro">You are Jeremy Dibbels, a tiny western fence lizard. Find the ten golden pebbles!</p>
       <button id="play">Play</button>
-      <div class="difficulty" id="difficulty" role="group" aria-label="Difficulty"></div>
-      <p class="small" id="difficulty-note"></p>
-      <div class="levels" id="levels"></div>
+      <button id="to-map" class="secondary">Map</button>
       <p class="small mouse-only" id="help"></p>
       <p class="small touch-only" id="help-touch"></p>
     </div>
@@ -45,7 +52,7 @@
       <h1 id="win-title">All 10 pebbles!</h1>
       <p class="small" id="win-msg">Do a victory push-up. You earned it.</p>
       <div class="win-btns">
-        <button id="next" class="hidden">Next level</button>
+        <button id="next">Continue</button>
         <button id="again" class="secondary">Play again</button>
       </div>
     </div>

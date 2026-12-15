@@ -39,7 +39,7 @@ body.touch-mode .hearts .track { width: calc(var(--lives, 10) * 15px); height: 1
 #win.ending #win-title { font-size: 3rem; letter-spacing: 0.06em; }
 .screen .art { position: absolute; inset: 0; background-size: cover; background-position: 70% center; }
 #title.screen { background: #4f8fd6; align-items: flex-start; padding: 6vh 0 4vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
-/* the card can be taller than a phone now (three rows of levels): it scrolls, the picture stays put */
+/* the card can be taller than a phone: it scrolls, the picture stays put */
 #title .art { position: fixed; }
 /* Wide screens: card on the left over the open sky, lizard visible on the right */
 @media (min-aspect-ratio: 4/3) {
@@ -102,25 +102,55 @@ body.touch-mode .hearts { left: calc(18px + env(safe-area-inset-left)); }
 body.touch-mode .touch-only { display: block; }
 body.touch-mode .mouse-only { display: none; }
 
-/* ---------- Level picker / win buttons ---------- */
-.levels { margin-top: 16px; }
-.levels .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-.levels .row-title { margin: 12px 0 6px; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
-.lvl.inv:not(.here):not([disabled]) { background: #2a1d24; color: #ffd9cf; border-color: #c8402f; box-shadow: 0 3px 0 #7a1f17; }
+/* ---------- The map room / win buttons ---------- */
 #title .art.inverted { filter: invert(1); }
 #title .art.blue { filter: grayscale(1) sepia(1) hue-rotate(180deg) saturate(2.4) brightness(1.08); } /* Blue World: the desert picture painted all in blues */
-.lvl.fin:not(.here):not([disabled]) { background: #dcecff; color: #173a6b; border-color: #3f7fd0; box-shadow: 0 3px 0 #2a5ea6; }
-.lvl { font-size: 15px; padding: 7px 14px; background: #fff; color: #4a2f22; box-shadow: 0 3px 0 #d79a6a; border: 2px solid #f0d9c2; }
-.lvl span { font-weight: 600; }
-.lvl.here { background: #1d6fb0; color: #fff; border-color: #1d6fb0; box-shadow: 0 3px 0 #134c79; }
-.lvl[disabled] { opacity: .5; cursor: not-allowed; filter: grayscale(.6); }
-/* the difficulty picker under Play: three buttons side by side, big enough for a thumb */
+/* ---------- The game's title screen (what it opens on, before the map room) ----------
+   The painting fills the screen; the name stands in its sky with Play under it. No card. */
+body.hub #to-map, body.hub #map, body.hub #level-intro { display: none; }
+body.hub #title.screen { align-items: flex-start; justify-content: center; padding: 9vh 0 4vh; }
+body.hub #title .art { background-position: 78% center; animation: drift 40s ease-in-out infinite alternate; }
+@keyframes drift { from { transform: scale(1.04); } to { transform: scale(1.12) translateX(-1.5%); } }
+body.hub #title .art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#0d2f6b66, #0d2f6b00 45%); } /* a deeper sky behind the name */
+body.hub #title .panel { background: none; box-shadow: none; max-width: none; padding: 0 20px; margin: 0; animation: rise .9s cubic-bezier(.2, .9, .3, 1.2) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(26px) scale(.96); } }
+body.hub #title .panel h1 { font-size: clamp(64px, min(15vw, 24vh), 190px); line-height: .92; letter-spacing: .01em; color: #fff; margin-bottom: 0;
+  text-shadow: 0 .045em 0 #2fa7d9, 0 .09em 0 #1d6fb0, 0 .13em 0 #134c79, 0 .2em .3em #0a234a99; }
+body.hub #title .panel .level { margin: 22px 0 0; font-size: clamp(14px, 2.2vw, 22px); letter-spacing: .14em; color: #fff6e8; text-shadow: 0 2px 0 #134c79, 0 0 14px #0a234a; }
+body.hub #play { margin-top: 30px; font-size: clamp(26px, 4vw, 38px); padding: 14px 72px; background: #ffc93c; color: #4a2f22; box-shadow: 0 7px 0 #c98a12, 0 14px 30px #0a234a66; animation: beat 1.6s ease-in-out infinite; }
+body.hub #play:active { box-shadow: 0 2px 0 #c98a12; }
+@keyframes beat { 50% { transform: scale(1.06); } }
+body.hub #title .panel .small { max-width: 560px; margin: 26px auto 0; color: #fff; opacity: .92; font-size: 15px; text-shadow: 0 1px 0 #134c79, 0 0 10px #0a234a; }
+/* wide screens: the name and Play in the open sky on the left, the lizard on its rock to the right */
+@media (min-aspect-ratio: 4/3) {
+  body.hub #title.screen { justify-content: flex-start; padding: 0 0 0 7vw; align-items: center; }
+  body.hub #title .panel { text-align: left; margin-bottom: 16vh; }
+  body.hub #title .panel .small { margin-left: 0; }
+  body.hub #title .art { background-position: center; }
+}
+@media (prefers-reduced-motion: reduce) { body.hub #title .art, body.hub #title .panel, body.hub #play { animation: none; } }
+body.hub #hud .counter, body.hub #hud .hearts, body.hub #hud .tail { display: none; }
+#to-map { font-size: 16px; min-height: 44px; padding: 8px 22px; margin-left: 8px; box-shadow: 0 3px 0 #d79a6a; }
+/* back to the map room from inside a level: top right corner */
+#map { position: absolute; top: 20px; right: 20px; font-size: 16px; min-height: 44px; padding: 8px 18px; background: #fff6e8e6; color: #4a2f22; box-shadow: 0 3px 0 #d79a6a; touch-action: manipulation; }
+body.touch-mode #map { top: calc(14px + env(safe-area-inset-top)); right: calc(20px + env(safe-area-inset-right)); }
+body.cine #map { opacity: 0; pointer-events: none; }
+/* the card for what the lizard is standing on: bottom middle (top middle on a tablet, clear of the thumbs) */
+#spot { position: fixed; z-index: 6; left: 50%; bottom: 56px; transform: translateX(-50%); width: min(520px, calc(100vw - 32px)); background: #fff6e8f2; border-radius: 22px; padding: 14px 20px 16px; text-align: center; box-shadow: 0 5px 0 #d79a6a, 0 12px 30px #0003; }
+body.touch-mode #spot { bottom: auto; top: calc(12px + env(safe-area-inset-top)); width: min(440px, calc(100vw - 32px)); }
+#spot .level { font-size: 17px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #1d6fb0; }
+#spot.locked .level { color: #7a6a60; }
+#spot-text { font-size: 15px; line-height: 1.35; margin: 6px 0 0; }
+#spot-go { display: flex; gap: 12px; align-items: center; justify-content: center; margin-top: 10px; font-size: 14px; opacity: .95; }
+#spot-go span { opacity: .65; }
+#spot-play { font-size: 20px; min-height: 46px; padding: 8px 40px; touch-action: manipulation; }
+#spot .difficulty { margin-top: 10px; }
+/* the difficulty picker at the signpost: three buttons side by side, big enough for a thumb */
 .difficulty { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
 .diff { font-size: 16px; min-height: 44px; padding: 8px 16px; background: #fff; color: #4a2f22; box-shadow: 0 3px 0 #d79a6a; border: 2px solid #f0d9c2; touch-action: manipulation; }
 .diff.here { background: #1d6fb0; color: #fff; border-color: #1d6fb0; box-shadow: 0 3px 0 #134c79; }
 .diff[disabled] { opacity: .5; cursor: not-allowed; filter: grayscale(.6); }
 .diff span { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-#difficulty-note { margin: 8px 0 0; }
 .win-btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
 button.secondary { background: #fff; color: #1d6fb0; box-shadow: 0 5px 0 #d79a6a; }
 

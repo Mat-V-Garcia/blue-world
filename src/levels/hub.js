@@ -59,7 +59,7 @@ function emoji(ch, size = 1.5) {
 function label(text) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 96;
-  const s = sprite(c, 4.6, 0.86);
+  const s = sprite(c, 3.7, 0.69);
   s.set = (words) => {
     const g = c.getContext('2d');
     g.clearRect(0, 0, 512, 96);
@@ -114,7 +114,7 @@ const MODELS = {
     return g;
   },
 };
-const MODEL_R = 1.05, MODEL_TOP = 1.1; // every model is bumped into (and climbed) as a low round block
+const MODEL_SCALE = 1.4, MODEL_R = 1.4, MODEL_TOP = 1.5; // every model is bumped into (and climbed) as a low round block
 // which model a level gets: the place it is (the inverted places are the same places)
 const modelFor = (level) => level.finale ? 'hills' : ['desert', 'shops', 'yard'][Math.floor(((level.id - 1) % 6) / 2)];
 
@@ -122,7 +122,6 @@ const modelFor = (level) => level.finale ? 'hills' : ['desert', 'shops', 'yard']
 export async function build(scene, { open = 1, difficulty } = {}) {
   const grid = gridTexture();
   const paper = new THREE.Color(PAPER);
-  scene.background = paper;
   const colliders = [], solids = [], rooms = {}, spinning = [], bobbing = [], pads = [], portals = [];
   const flat = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 });
   const padGeo = new THREE.CircleGeometry(ROOM.PAD_R - 0.18, 40).rotateX(-Math.PI / 2);
@@ -136,6 +135,11 @@ export async function build(scene, { open = 1, difficulty } = {}) {
     scene.add(g);
     const add = (m, shadow = false) => { if (shadow) m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); g.add(m); return m; };
 
+    // the paper all round (a shell, not scene.background: three.js wipes the picture to draw
+    // that, which would undo the colour flip in the inverted room)
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(450, 16, 8), new THREE.MeshBasicMaterial({ color: PAPER, side: THREE.BackSide, fog: false, depthWrite: false }));
+    shell.position.set(room.x, 0, room.z);
+    add(shell);
     // floor and back wall
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.HALF_X * 2, ROOM.HALF_Z * 2).rotateX(-Math.PI / 2),
       toon(0xffffff, { map: ruled(grid, ROOM.HALF_X / 2, ROOM.HALF_Z / 2) }));
@@ -201,9 +205,10 @@ export async function build(scene, { open = 1, difficulty } = {}) {
       } else {
         const model = add(MODELS[modelFor(level)](), true);
         model.position.set(spot.x, 0, spot.z);
+        model.scale.setScalar(MODEL_SCALE);
         solids.push(model);
         colliders.push({ type: 'circle', x: spot.x, z: spot.z, r: MODEL_R, bottom: -100, top: MODEL_TOP, climbable: true });
-        top = 2.35;
+        top = 3.1;
       }
       const name = add(label(''));
       name.position.set(spot.x, top + 0.55, spot.z);
