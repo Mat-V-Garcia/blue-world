@@ -67,7 +67,9 @@ function label(text) {
     g.textAlign = 'center'; g.textBaseline = 'middle';
     const w = Math.min(496, g.measureText(words).width + 44);
     g.fillStyle = 'rgba(16, 52, 92, 0.82)';
-    g.beginPath(); g.roundRect(256 - w / 2, 10, w, 76, 38); g.fill();
+    g.beginPath();
+    if (g.roundRect) g.roundRect(256 - w / 2, 10, w, 76, 38); else g.rect(256 - w / 2, 10, w, 76); // (older tablets have no roundRect)
+    g.fill();
     g.fillStyle = '#ffffff';
     g.fillText(words, 256, 50, 460);
     s.material.map.needsUpdate = true;

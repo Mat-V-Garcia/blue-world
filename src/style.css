@@ -132,7 +132,7 @@ body.hub #title .panel .small { max-width: 560px; margin: 26px auto 0; color: #f
 body.hub #hud .counter, body.hub #hud .hearts, body.hub #hud .tail { display: none; }
 #to-map { font-size: 16px; min-height: 44px; padding: 8px 22px; margin-left: 8px; box-shadow: 0 3px 0 #d79a6a; }
 /* back to the map room from inside a level: top right corner */
-#map { position: absolute; top: 20px; right: 20px; font-size: 16px; min-height: 44px; padding: 8px 18px; background: #fff6e8e6; color: #4a2f22; box-shadow: 0 3px 0 #d79a6a; touch-action: manipulation; }
+#map { position: fixed; z-index: 6; top: 20px; right: 20px; font-size: 16px; min-height: 44px; padding: 8px 18px; background: #fff6e8e6; color: #4a2f22; box-shadow: 0 3px 0 #d79a6a; touch-action: manipulation; }
 body.touch-mode #map { top: calc(14px + env(safe-area-inset-top)); right: calc(20px + env(safe-area-inset-right)); }
 body.cine #map { opacity: 0; pointer-events: none; }
 /* the card for what the lizard is standing on: bottom middle (top middle on a tablet, clear of the thumbs) */

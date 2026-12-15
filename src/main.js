@@ -673,6 +673,7 @@ function bossFrame(dt, playing) {
   }
   if (ev.defeated && state === 'play') {
     state = 'win';
+    if (LEVELS[LEVEL_ID]) unlockLevel(LEVELS[LEVEL_ID].id); // at once: leaving by the Map button before the win screen must not lose it
     music.stop();
     darkWant = 0; // the lights come back on
     if (!world.boss.sleeps) storm.set(0); // the sky clears (the cat sleeps on under its sunset)
@@ -852,6 +853,7 @@ function frame(dt) {
       startIntro();
     } else if (collected === TOTAL) {
       state = 'win';
+      if (LEVEL_ID < LEVELS.length) unlockLevel(LEVEL_ID + 1); // at once (see the boss's win)
       music.stop();
       sfx.win();
       setTimeout(() => {
