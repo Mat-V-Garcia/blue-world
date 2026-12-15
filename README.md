@@ -11,7 +11,7 @@ A cosy 3D browser game: you're a western fence lizard collecting 10 golden pebbl
   playhouse and swing set, a lemon tree, a shed and a white fence. Enemies: alley kittens, which can't be
   beaten, only scared off or fooled.
 
-Finishing a level unlocks the next (saved in the browser). The title screen has a level picker.
+Finishing a level unlocks the next (saved in the browser). The game opens on a title screen, then the **map room**: a walkable blueprint room where each level is a pad on the floor (stand on one and press Enter or tap Play). Portals on the back wall lead to the Inverted World and to Blue World once they are unlocked, and a signpost changes the difficulty. `src/hubLayout.js` says where everything is; `src/levels/hub.js` draws it.
 
 ## Run
 ```

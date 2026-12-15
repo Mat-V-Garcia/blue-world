@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { terrainHeight, footprint, clampToWorld } from './world.js';
-import { LEVELS, INVERTED_FROM, FINALE_FROM, levelLabel, currentLevelId, unlockedLevel, unlockLevel, unlockAll, migrateUnlocks } from './levels/index.js';
+import { LEVELS, HUB, levelLabel, currentLevelId, unlockedLevel, unlockLevel, unlockAll, migrateUnlocks } from './levels/index.js';
+import { ROOMS, spotAt, lockOf, arrival, through } from './hubLayout.js';
 import { harder, LOVE_BUGS } from './levels/inverted.js';
 import { DIFFICULTIES, difficulty, setDifficulty, withDifficulty, heartsAt, invertedAt, nameAt } from './levels/difficulty.js';
 import { loadKittenModel, createSimpleKitten } from './kittenModel.js';
@@ -86,6 +87,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space') { if (!keys.Space) jumpPressed = true; e.preventDefault(); }
   if (e.code === 'KeyF' && !keys.KeyF) bitePressed = true;
   if (e.code === 'KeyQ' && !keys.KeyQ) tailPressed = true;
+  if (IN_HUB && !e.repeat) hubKey = e.code; // the map room: Enter plays, 1 2 3 pick a difficulty
+  if (IN_HUB && state === 'title' && (e.code === 'Enter' || e.code === 'NumpadEnter')) start(); // ...and the title screen: Enter is Play
   keys[e.code] = true;
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -169,8 +172,12 @@ const camRay = new THREE.Raycaster();
 const camDir = new THREE.Vector3();
 
 migrateUnlocks(); // before anything asks which levels are open
-const LEVEL_ID = currentLevelId();
-const LEVEL = LEVELS[LEVEL_ID - 1];
+// No level in the address: the map room, where a level is chosen (./levels/hub.js).
+const QUERY = new URLSearchParams(location.search);
+const IN_HUB = !QUERY.has('level');
+const LEVEL_ID = IN_HUB ? 0 : currentLevelId();
+const LEVEL = IN_HUB ? HUB : LEVELS[LEVEL_ID - 1];
+document.body.classList.toggle('hub', IN_HUB);
 // Played inverted (colour-flipped and harder)? The inverted levels are; on Hard, so is Papa Gator.
 const INVERTED = invertedAt(LEVEL, DIFFICULTY), LEVEL_NAME = nameAt(LEVEL, DIFFICULTY);
 
@@ -186,7 +193,14 @@ const ENEMY_MODELS = {
 async function init() {
   setupTitle();
   const levelModule = await LEVEL.load();
-  world = await levelModule.build(scene, { inverted: INVERTED });
+  world = await levelModule.build(scene, { inverted: INVERTED, open: unlockedLevel(), difficulty: DIFFICULTY });
+  if (IN_HUB) {
+    // which room, and where in it: beside the level just played (?at=), or at the way in
+    const here = arrival({ room: Number(QUERY.get('room')), at: Number(QUERY.get('at')) }, unlockedLevel());
+    hubRoom = here.room;
+    world.hub.show(hubRoom);
+    world.spawn = here;
+  }
   if (INVERTED) world = harder(world); // faster, sharper enemies and a tougher boss
   world = withDifficulty(world, DIFFICULTY); // Beginner: slower, fewer enemies and a gentler boss (Normal: no change)
   if (world.horizonColor) scene.fog.color.copy(world.horizonColor);
@@ -203,7 +217,7 @@ async function init() {
   const [loadModel, simple] = ENEMY_MODELS[foe.kind] || ENEMY_MODELS.tarantula;
   let makeEnemy = simple;
   try {
-    makeEnemy = await loadModel();
+    if (!IN_HUB) makeEnemy = await loadModel(); // (nothing lives in the map room)
   } catch (err) {
     console.warn(`${foe.kind} model failed to load, using the simple one`, err);
   }
@@ -259,7 +273,8 @@ async function init() {
   reset();
   state = 'title';
   renderer.setAnimationLoop(loop);
-  if (new URLSearchParams(location.search).has('go')) start();
+  // straight in: a level chosen in the map room (&go), or coming back to the map room from a level
+  if (QUERY.has('go') || (IN_HUB && (QUERY.has('at') || QUERY.has('room')))) start();
 }
 
 function reset() {
@@ -289,7 +304,7 @@ function reset() {
   boss?.reset();
   storm?.reset();
   stuckTold = false;
-  setFlipped(INVERTED); // the inverted levels are colour-flipped from start to finish
+  setFlipped(IN_HUB ? ROOMS[hubRoom - 1].flipped : INVERTED); // the inverted levels are colour-flipped from start to finish
   drawBoss();
 }
 
@@ -363,7 +378,7 @@ function getHurt(from, held = false) {
 // when the level is inverted). A boss level, until the boss comes out: the waiting tune, fuller
 // the more pebbles are found.
 function waitMusic() {
-  if (!boss) { music.start(INVERTED ? 'exploreDark' : 'explore'); return; }
+  if (!boss) { music.start(flip.on ? 'exploreDark' : 'explore'); return; }
   if (boss.state !== 'hidden') return;
   music.start('wait');
   music.build(collected / TOTAL);
@@ -384,7 +399,11 @@ function start() {
 }
 $('play').onclick = start;
 $('again').onclick = () => { reset(); start(); };
-$('next').onclick = () => goToLevel(LEVEL_ID + 1, true);
+// Continue (after a win) and Map: back to the map room, beside this level's pad.
+function goToMap() { location.search = IN_HUB ? '' : new URLSearchParams({ at: String(LEVEL_ID) }).toString(); }
+$('next').onclick = goToMap;
+$('map').onclick = goToMap;
+$('to-map').onclick = goToMap;
 
 // Switching level reloads the page with ?level=N (keeps memory clean); &go starts it.
 function goToLevel(id, autostart) {
@@ -393,10 +412,11 @@ function goToLevel(id, autostart) {
   location.search = q.toString();
 }
 
-// Title screen: this level's name, story and picture, plus a picker for unlocked levels.
+// Title screen: this level's name, story and picture. (Levels are chosen in the map room.)
 function setupTitle() {
-  document.title = LEVEL_ID === 1 || LEVEL.name === 'Blue World' ? 'Blue World' : `Blue World · ${LEVEL_NAME}`;
-  $('level-name').textContent = `${levelLabel(LEVEL)} · ${LEVEL_NAME}`;
+  document.title = LEVEL_ID <= 1 || LEVEL.name === 'Blue World' ? 'Blue World' : `Blue World · ${LEVEL_NAME}`;
+  // (the map room's own title card is the title screen of the whole game: see body.hub in style.css)
+  $('level-name').textContent = IN_HUB ? HUB.tagline : `${levelLabel(LEVEL)} · ${LEVEL_NAME}`;
   $('level-intro').textContent = LEVEL.intro;
   $('hint').textContent = LEVEL.hint;
   $('help').textContent = LEVEL.help;
@@ -404,31 +424,6 @@ function setupTitle() {
   document.querySelector('#title .art').style.backgroundImage = `url('${LEVEL.title}')`;
   document.querySelector('#title .art').classList.toggle('inverted', INVERTED); // the picture flips too
   document.querySelector('#title .art').classList.toggle('blue', LEVEL.titleTint === 'blue'); // ...or turns blue
-  const open = unlockedLevel();
-  const button = (l) => {
-    const locked = l.id > open, here = l.id === LEVEL_ID;
-    return `<button class="lvl${here ? ' here' : ''}${l.inverted ? ' inv' : ''}${l.finale ? ' fin' : ''}" data-id="${l.id}" ${locked ? 'disabled' : ''}>`
-      + `${locked ? '🔒' : l.boss ? l.icon : levelLabel(l).slice(6)} <span>${l.name}</span></button>`;
-  };
-  // three rows: the regular levels, then the inverted ones and the finale under their own headings
-  $('levels').innerHTML = `<div class="row">${LEVELS.filter((l) => !l.inverted && !l.finale).map(button).join('')}</div>`
-    + `<div class="row-title">Inverted World${open >= INVERTED_FROM ? '' : ' · beat Mama Cat to open it'}</div>`
-    + `<div class="row">${LEVELS.filter((l) => l.inverted).map(button).join('')}</div>`
-    + `<div class="row-title">Blue World${open >= FINALE_FROM ? '' : ' · beat the Inverted Mama Cat to open it'}</div>`
-    + `<div class="row">${LEVELS.filter((l) => l.finale).map(button).join('')}</div>`;
-  $('levels').querySelectorAll('button:not([disabled])').forEach((b) => {
-    b.onclick = () => { if (Number(b.dataset.id) !== LEVEL_ID) goToLevel(Number(b.dataset.id), false); };
-  });
-  $('levels').classList.toggle('hidden', LEVELS.length < 2);
-  // the difficulty picker: one button each; one that is not made yet shows greyed out
-  $('difficulty').innerHTML = Object.entries(DIFFICULTIES).map(([id, d]) =>
-    `<button class="diff${id === DIFFICULTY ? ' here' : ''}" data-id="${id}" aria-pressed="${id === DIFFICULTY}" ${d.soon ? 'disabled' : ''}>`
-    + `${d.label}${d.soon ? ' <span>soon</span>' : ''}</button>`).join('');
-  $('difficulty-note').textContent = DIFFICULTIES[DIFFICULTY].note;
-  $('difficulty').querySelectorAll('button:not([disabled])').forEach((b) => {
-    // the level is built for one difficulty, so choosing another loads the page again
-    b.onclick = () => { if (b.dataset.id !== DIFFICULTY && setDifficulty(b.dataset.id)) location.reload(); };
-  });
 }
 
 // A way in for testing: three quick clicks (or taps) on the "B" of "Blue World" open every level.
@@ -439,9 +434,76 @@ $('secret-b').addEventListener('click', () => {
   if (++secretClicks < 3) return;
   secretClicks = 0;
   unlockAll();
-  setupTitle();
+  world?.hub?.refresh(unlockedLevel(), hubDifficulty);
   toast('Every level is unlocked!');
 });
+
+// ---------- The map room ----------
+// Standing on a level's pad shows its card: Enter (or Play) starts it. The signpost's card
+// has the difficulty buttons. An open portal takes the lizard to the room it leads to; a
+// closed one says what opens it. Where everything is: ./hubLayout.js.
+let hubRoom = 1, hubOn = '', hubKey = '', hubBusy = false, hubDifficulty = DIFFICULTY;
+function drawSpot(spot) {
+  $('spot').classList.toggle('hidden', !spot);
+  if (!spot) return;
+  const locked = lockOf(spot, unlockedLevel()), level = LEVELS[spot.levelId - 1];
+  $('spot').classList.toggle('locked', !!locked);
+  $('spot-name').textContent = level ? `${levelLabel(level)} · ${nameAt(level, hubDifficulty)}`
+    : spot.kind === 'sign' ? 'Difficulty' : spot.to === 2 ? 'Inverted World' : 'Blue World';
+  $('spot-text').textContent = locked ? `🔒 ${locked}` : level ? level.intro : DIFFICULTIES[hubDifficulty].note;
+  $('spot-go').classList.toggle('hidden', !level || !!locked);
+  $('difficulty').classList.toggle('hidden', spot.kind !== 'sign');
+  if (spot.kind !== 'sign') return;
+  // one button each (press 1, 2 or 3); one that is not made yet shows greyed out
+  $('difficulty').innerHTML = Object.entries(DIFFICULTIES).map(([id, d], i) =>
+    `<button class="diff${id === hubDifficulty ? ' here' : ''}" data-id="${id}" aria-pressed="${id === hubDifficulty}" ${d.soon ? 'disabled' : ''}>`
+    + `<span class="mouse-only">${i + 1}</span> ${d.label}${d.soon ? ' <span>soon</span>' : ''}</button>`).join('');
+  $('difficulty').querySelectorAll('button:not([disabled])').forEach((b) => { b.onclick = () => pickDifficulty(b.dataset.id); });
+}
+function pickDifficulty(id) {
+  if (!id || id === hubDifficulty || !setDifficulty(id)) return;
+  hubDifficulty = id; // (a level is built for its difficulty when it loads, so nothing to rebuild here)
+  world.hub.refresh(unlockedLevel(), id);
+  hubOn = ''; // draw the card again
+  toast(DIFFICULTIES[id].label);
+}
+function playSpot() {
+  const spot = state === 'play' && spotAt(hubRoom, player.pos.x, player.pos.z);
+  if (spot?.kind === 'level' && !lockOf(spot, unlockedLevel())) goToLevel(spot.levelId, true);
+}
+$('spot-play').onclick = playSpot;
+// Through a portal: the screen flashes, and the lizard steps out in the other room.
+function goThrough(portal) {
+  hubBusy = true;
+  sfx.love();
+  $('flash').classList.add('show');
+  setTimeout(() => {
+    const there = through(hubRoom, portal);
+    hubRoom = there.room;
+    world.hub.show(hubRoom);
+    setFlipped(ROOMS[hubRoom - 1].flipped);
+    player.pos.set(there.x, terrainHeight(there.x, there.z), there.z);
+    player.spawn.copy(player.pos);
+    player.yaw = there.yaw; player.velY = 0; player.wall = null; player.onGround = true;
+    camYaw = player.yaw + Math.PI; moveBasisYaw = camYaw; lastKeyCombo = ''; stickBasisAng = null;
+    camTarget.copy(player.pos);
+    gameCam.copy(player.pos); // (or the camera would fly here from the other room)
+    tail.reset();
+    waitMusic();
+    $('flash').classList.remove('show');
+    hubBusy = false;
+  }, 380);
+}
+function hubFrame(playing) {
+  const key = hubKey; hubKey = '';
+  const spot = playing && !hubBusy ? spotAt(hubRoom, player.pos.x, player.pos.z) : null;
+  const on = spot ? `${hubRoom}:${spot.kind}:${spot.levelId ?? spot.to ?? ''}` : '';
+  if (spot?.kind === 'portal' && !lockOf(spot, unlockedLevel())) { hubOn = ''; drawSpot(null); goThrough(spot); return; }
+  if (on !== hubOn) { hubOn = on; drawSpot(spot); }
+  if (!spot) return;
+  if (key === 'Enter' || key === 'NumpadEnter') playSpot();
+  if (spot.kind === 'sign' && /^(Digit|Numpad)[1-9]$/.test(key)) pickDifficulty(Object.keys(DIFFICULTIES)[Number(key.slice(-1)) - 1]);
+}
 
 let toastTimer;
 function toast(msg) {
@@ -611,6 +673,7 @@ function bossFrame(dt, playing) {
   }
   if (ev.defeated && state === 'play') {
     state = 'win';
+    if (LEVELS[LEVEL_ID]) unlockLevel(LEVELS[LEVEL_ID].id); // at once: leaving by the Map button before the win screen must not lose it
     music.stop();
     darkWant = 0; // the lights come back on
     if (!world.boss.sleeps) storm.set(0); // the sky clears (the cat sleeps on under its sunset)
@@ -626,7 +689,6 @@ function bossFrame(dt, playing) {
       if (next) unlockLevel(next.id);
       // the last boss of all: its win message is the ending of the whole game
       $('win-msg').textContent = next ? `${world.boss.text.winMsg} ${levelLabel(next)} · ${next.name} is unlocked!` : world.boss.party ? world.boss.text.winMsg : `${world.boss.text.winMsg} Blue World is safe again. Do a victory push-up!`;
-      $('next').classList.toggle('hidden', !next);
       $('win').classList.toggle('ending', !next && !!world.boss.party);
       $('win').classList.remove('hidden');
     }, world.boss.party ? 6000 : 3000); // time to watch the push-ups
@@ -741,6 +803,7 @@ function frame(dt) {
     getHurt(spiderHit.from);
   }
   if (boss) bossFrame(dt, playing);
+  if (IN_HUB) hubFrame(playing);
   invuln = Math.max(0, invuln - dt);
   lizard.root.visible = invuln > 0 ? Math.floor(t * 14) % 2 === 0 : true; // flash while safe
 
@@ -790,13 +853,13 @@ function frame(dt) {
       startIntro();
     } else if (collected === TOTAL) {
       state = 'win';
+      if (LEVEL_ID < LEVELS.length) unlockLevel(LEVEL_ID + 1); // at once (see the boss's win)
       music.stop();
       sfx.win();
       setTimeout(() => {
         document.exitPointerLock?.();
         const hasNext = LEVEL_ID < LEVELS.length;
         if (hasNext) unlockLevel(LEVEL_ID + 1);
-        $('next').classList.toggle('hidden', !hasNext);
         $('win-msg').textContent = !hasNext ? (LEVEL.outro ?? 'You finished every level. Do a victory push-up!')
           : LEVELS[LEVEL_ID].boss ? `The boss is unlocked: ${LEVELS[LEVEL_ID].name}!`
             : `${levelLabel(LEVELS[LEVEL_ID])} · ${LEVELS[LEVEL_ID].name} is unlocked!`;
@@ -866,4 +929,4 @@ function frame(dt) {
 
 init();
 // handy for debugging / testing in the console
-window.__game = { get player() { return player; }, get pebbles() { return pebbles; }, get loveBugs() { return loveBugs; }, hurt() { getHurt(player.pos); }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; }, set camPitch(v) { camPitch = v; }, get keys() { return keys; }, get tarantulas() { return tarantulas; }, get hearts() { return hearts; }, get tail() { return tail; }, get level() { return world; }, get state() { return state; }, get difficulty() { return DIFFICULTY; }, get boss() { return boss; }, get intro() { return intro; }, skipIntro, get storm() { return storm; }, get flip() { return flip; }, setFlipped, start, frame };
+window.__game = { get player() { return player; }, get pebbles() { return pebbles; }, get loveBugs() { return loveBugs; }, hurt() { getHurt(player.pos); }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; }, set camPitch(v) { camPitch = v; }, get keys() { return keys; }, get tarantulas() { return tarantulas; }, get hearts() { return hearts; }, get tail() { return tail; }, get level() { return world; }, get state() { return state; }, get difficulty() { return DIFFICULTY; }, get boss() { return boss; }, get intro() { return intro; }, skipIntro, get hub() { return world?.hub; }, get hubRoom() { return hubRoom; }, get storm() { return storm; }, get flip() { return flip; }, setFlipped, start, frame };
