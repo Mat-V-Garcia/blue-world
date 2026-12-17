@@ -13,6 +13,8 @@ import { createTarantulas, createSimpleSpider } from './enemies.js';
 import { loadSpiderModel } from './spiderModel.js';
 import { loadGatorModel, createSimpleGator } from './gatorModel.js';
 import { createTouchControls, isTouchDevice } from './touch.js';
+import { createPad } from './gamepad.js';
+import { HOME_URL } from './home.js';
 import { Player, CLING_GAP } from './player.js';
 import { createPebbles, createDust } from './pebbles.js';
 import { createLoveBugs, loveSpot, loveRules, healed } from './loveBugs.js';
@@ -108,6 +110,35 @@ const lockPointer = () => {
   try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* drag-to-look fallback */ }
 };
 let stickBasisAng = null;
+
+// ---------- Controller (an Xbox pad or the like) ----------
+// Left stick moves (pushed nearly all the way = run), right stick looks. A jumps and is also
+// the Play button on every screen, X bites, B drops the tail, Y (held) does push-ups.
+// Start goes back to the map room; View/Back goes home to the menu of games.
+const pad = createPad();
+const PAD_RUN_AT = 0.85, PAD_TURN = 2.6, PAD_TILT = 1.8; // run threshold; look speeds in radians a second
+let gp = pad.poll();
+const goHome = () => { location.href = HOME_URL; };
+function padButtons() {
+  const p = gp.pressed;
+  if (p.a || p.b || p.x || p.y || p.start || gp.lx || gp.ly) document.body.classList.add('pad-mode'); // hides the mouse hint
+  if (p.back) { goHome(); return; }
+  if (intro) { if (p.a || p.start) skipIntro(); return; }
+  if (state === 'title') { if (p.a || p.start) start(); return; }
+  if (state === 'win') { if (p.a || p.start) $('next').click(); return; }
+  if (state !== 'play') return;
+  if (p.start && !IN_HUB) { goToMap(); return; }
+  if (p.x) bitePressed = true;
+  if (p.b) tailPressed = true;
+  if (!p.a) return;
+  // In the map room A is the button on the card the lizard is standing on; anywhere else it jumps.
+  const spot = IN_HUB && !hubBusy ? spotAt(hubRoom, player.pos.x, player.pos.z) : null;
+  if (spot?.kind === 'level' && !lockOf(spot, unlockedLevel())) playSpot();
+  else if (spot?.kind === 'sign') {
+    const ids = Object.keys(DIFFICULTIES).filter((id) => !DIFFICULTIES[id].soon);
+    pickDifficulty(ids[(ids.indexOf(hubDifficulty) + 1) % ids.length]);
+  } else jumpPressed = true;
+}
 
 // ---------- Touch (tablet) controls ----------
 const touch = createTouchControls({
@@ -404,6 +435,7 @@ function goToMap() { location.search = IN_HUB ? '' : new URLSearchParams({ at: S
 $('next').onclick = goToMap;
 $('map').onclick = goToMap;
 $('to-map').onclick = goToMap;
+$('home').href = HOME_URL; // back to the menu of games
 
 // Switching level reloads the page with ?level=N (keeps memory clean); &go starts it.
 function goToLevel(id, autostart) {
@@ -717,7 +749,14 @@ function loop() { frame(Math.min(clock.getDelta(), 1 / 30)); }
 function frame(dt) {
   t += dt;
   if (intro) stepIntro(dt);
+  gp = pad.poll();
+  padButtons();
   const playing = state === 'play';
+  if (playing && (gp.rx || gp.ry)) { // right stick: look around
+    camYaw -= gp.rx * PAD_TURN * dt;
+    camPitch = THREE.MathUtils.clamp(camPitch - gp.ry * PAD_TILT * dt, -0.25, 1.3);
+    lastMouse = t; // pause auto-follow while the player looks around
+  }
 
   // movement relative to camera
   let ix = 0, iz = 0;
@@ -731,7 +770,9 @@ function frame(dt) {
     if (combo !== lastKeyCombo) { moveBasisYaw = camYaw; lastKeyCombo = combo; }
     // Touch joystick: same idea — keep the heading while the thumb points the same way,
     // re-aim from the camera when the thumb swings to a new direction or lets go.
-    const st = touch.state;
+    // (A controller's left stick is steered the same way as the touch joystick.)
+    const padStick = !!(gp.lx || gp.ly);
+    const st = padStick ? { active: true, x: gp.lx, y: gp.ly } : touch.state;
     if (st.active && (st.x || st.y)) {
       const ang = Math.atan2(st.x, st.y);
       let dA = ang - stickBasisAng; dA = Math.atan2(Math.sin(dA), Math.cos(dA));
@@ -748,11 +789,11 @@ function frame(dt) {
   if (touch.consumeJump()) jumpPressed = true;
   if (touch.consumeBite()) bitePressed = true;
   if (touch.consumeTail()) tailPressed = true;
-  const pushups = playing && (keys.KeyE || touch.state.pushups) && player.onGround && !player.climbing && Math.hypot(ix, iz) === 0;
+  const pushups = playing && (keys.KeyE || touch.state.pushups || gp.y) && player.onGround && !player.climbing && Math.hypot(ix, iz) === 0;
   const wasGround = player.onGround;
   const held = !!boss?.held; // in Papa Gator's mouth: no running or jumping, only biting
   if (held) { ix = 0; iz = 0; }
-  player.update(dt, { x: ix, z: iz, sprint: keys.ShiftLeft || keys.ShiftRight || touch.state.sprint, jump: playing && jumpPressed && !held });
+  player.update(dt, { x: ix, z: iz, sprint: keys.ShiftLeft || keys.ShiftRight || touch.state.sprint || Math.hypot(gp.lx, gp.ly) >= PAD_RUN_AT, jump: playing && jumpPressed && !held });
   if (jumpPressed && wasGround && !player.onGround) sfx.jump();
   jumpPressed = false;
 
