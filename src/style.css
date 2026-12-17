@@ -141,6 +141,8 @@ body.hub #home { right: 20px; }
 body.touch-mode #home { top: calc(14px + env(safe-area-inset-top)); right: calc(104px + env(safe-area-inset-right)); }
 body.touch-mode.hub #home { right: calc(20px + env(safe-area-inset-right)); }
 body.cine #home { opacity: 0; pointer-events: none; }
+/* a phone held upright: a level's card (top middle) needs the room, so Home steps aside while it shows */
+@media (max-width: 700px) { body.touch-mode:has(#spot:not(.hidden)) #home { display: none; } }
 body.pad-mode #paused { display: none !important; }
 .pad-only { display: none; }
 body.pad-mode .pad-only { display: block; }

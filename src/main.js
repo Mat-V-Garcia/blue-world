@@ -754,6 +754,7 @@ function frame(dt) {
   const playing = state === 'play';
   if (playing && (gp.rx || gp.ry)) { // right stick: look around
     camYaw -= gp.rx * PAD_TURN * dt;
+    if (gp.rx) moveBasisYaw = camYaw; // steer with the camera, as the mouse does
     camPitch = THREE.MathUtils.clamp(camPitch - gp.ry * PAD_TILT * dt, -0.25, 1.3);
     lastMouse = t; // pause auto-follow while the player looks around
   }
