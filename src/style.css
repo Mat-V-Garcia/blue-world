@@ -135,6 +135,18 @@ body.hub #hud .counter, body.hub #hud .hearts, body.hub #hud .tail { display: no
 #map { position: fixed; z-index: 6; top: 20px; right: 20px; font-size: 16px; min-height: 44px; padding: 8px 18px; background: #fff6e8e6; color: #4a2f22; box-shadow: 0 3px 0 #d79a6a; touch-action: manipulation; }
 body.touch-mode #map { top: calc(14px + env(safe-area-inset-top)); right: calc(20px + env(safe-area-inset-right)); }
 body.cine #map { opacity: 0; pointer-events: none; }
+/* back to the menu of games: beside Map in a level, in Map's place in the map room, and on the title screens */
+#home { position: fixed; z-index: 11; top: 20px; right: 104px; display: inline-flex; align-items: center; font: inherit; font-weight: 600; font-size: 16px; min-height: 44px; padding: 8px 18px; border-radius: 999px; text-decoration: none; background: #fff6e8e6; color: #4a2f22; box-shadow: 0 3px 0 #d79a6a; touch-action: manipulation; }
+body.hub #home { right: 20px; }
+body.touch-mode #home { top: calc(14px + env(safe-area-inset-top)); right: calc(104px + env(safe-area-inset-right)); }
+body.touch-mode.hub #home { right: calc(20px + env(safe-area-inset-right)); }
+body.cine #home { opacity: 0; pointer-events: none; }
+/* a phone held upright: a level's card (top middle) needs the room, so Home steps aside while it shows */
+@media (max-width: 700px) { body.touch-mode:has(#spot:not(.hidden)) #home { display: none; } }
+body.pad-mode #paused { display: none !important; }
+.pad-only { display: none; }
+body.pad-mode .pad-only { display: block; }
+body.pad-mode .mouse-only { display: none; }
 /* the card for what the lizard is standing on: bottom middle (top middle on a tablet, clear of the thumbs) */
 #spot { position: fixed; z-index: 6; left: 50%; bottom: 56px; transform: translateX(-50%); width: min(520px, calc(100vw - 32px)); background: #fff6e8f2; border-radius: 22px; padding: 14px 20px 16px; text-align: center; box-shadow: 0 5px 0 #d79a6a, 0 12px 30px #0003; }
 body.touch-mode #spot { bottom: auto; top: calc(12px + env(safe-area-inset-top)); width: min(440px, calc(100vw - 32px)); }

@@ -12,6 +12,18 @@
       "runtimeExecutable": "npx",
       "runtimeArgs": ["vite", "--port", "5174", "--strictPort"],
       "port": 5174
+    },
+    {
+      "name": "arcade",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "/Users/matvg/Claude/Projects/Arcade", "run", "dev"],
+      "port": 5190
+    },
+    {
+      "name": "simecle",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "/Users/matvg/Claude/Projects/Deepwell", "run", "dev"],
+      "port": 5180
     }
   ]
 }

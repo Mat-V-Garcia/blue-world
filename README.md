@@ -34,6 +34,8 @@ Tarantulas wander the desert and chase you if you get close. Jump on them or bit
 Walk into boulders, fence posts, the wagon, the arch or mesas to climb them. Cacti, sagebrush and small rocks are obstacles: walk or jump around them.
 
 ## Tablet
+With a controller (an Xbox pad over Bluetooth, say): left stick moves (push far to run), right stick looks, A jumps (and is Play on every screen), X bites, B drops the tail, hold Y for push-ups, Start goes back to the map room, and View goes home to the menu of games. Press any button once to wake it.
+
 On a tablet (or phone) the game switches to touch controls automatically:
 left thumb anywhere on the left side is a joystick (push far to run), drag on the right side to look,
 and there are Jump, Bite, push-up and Tail buttons. The ⛶ button goes full screen where the browser allows it.
