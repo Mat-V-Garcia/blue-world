@@ -1,13 +1,25 @@
 // Tiny synthesized sound effects (no audio files needed).
+//
+// A browser keeps a page's sound switched off until the player touches, clicks or presses a
+// key, and every change of level loads a fresh page (see goToLevel in main.js). Some browsers
+// (Safari, on the iPad too) only switch it on from inside that touch, so unlockOnInput listens
+// for the touch itself. Until then sounds are dropped: saved up, they would all burst out at once.
 let ctx = null;
 function ac() {
   if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-  if (ctx.state === 'suspended') ctx.resume();
+  if (ctx.state !== 'running') ctx.resume()?.catch?.(() => {}); // 'suspended', or 'interrupted' (a phone call, another app)
   return ctx;
+}
+// Call once when the page loads: any touch, click or key press switches the sound on.
+export function unlockOnInput(target = window) {
+  for (const ev of ['pointerdown', 'pointerup', 'touchend', 'mousedown', 'click', 'keydown']) {
+    target.addEventListener(ev, ac, { capture: true, passive: true });
+  }
 }
 
 function tone(freq, start, dur, type = 'sine', gain = 0.2, slideTo = null) {
   const a = ac();
+  if (a.state !== 'running') return;
   const o = a.createOscillator(), g = a.createGain();
   o.type = type;
   o.frequency.setValueAtTime(freq, a.currentTime + start);
@@ -23,6 +35,7 @@ function tone(freq, start, dur, type = 'sine', gain = 0.2, slideTo = null) {
 // A burst of filtered noise (hisses, thunder).
 function noise(start, dur, gain = 0.15, freq = 800, type = 'lowpass') {
   const a = ac();
+  if (a.state !== 'running') return;
   const buf = a.createBuffer(1, Math.ceil(a.sampleRate * dur), a.sampleRate);
   const d = buf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;

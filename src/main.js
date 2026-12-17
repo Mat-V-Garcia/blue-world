@@ -18,7 +18,7 @@ import { HOME_URL } from './home.js';
 import { Player, CLING_GAP } from './player.js';
 import { createPebbles, createDust } from './pebbles.js';
 import { createLoveBugs, loveSpot, loveRules, healed } from './loveBugs.js';
-import { sfx, music } from './audio.js';
+import { sfx, music, unlockOnInput } from './audio.js';
 import { createTailDrop } from './tail.js';
 import { createBoss, BOSS } from './boss.js';
 import { createMamaCat } from './mamaCat.js';
@@ -77,6 +77,7 @@ addEventListener('resize', () => {
 });
 
 // ---------- Input ----------
+unlockOnInput(); // sound comes on at the first touch, click or key press (a level opened from the map starts without one)
 const keys = {};
 let jumpPressed = false;
 addEventListener('keydown', (e) => {
