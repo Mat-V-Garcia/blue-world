@@ -1,3 +1,5 @@
+import { saves } from '../saves.js';
+
 // The six regular levels, in order (the inverted six and the finale follow: see LEVELS). Each level module exports build(scene, { inverted }),
 // which returns { colliders, solids, pebbleSpots, horizonColor, update(dt, t), enemies? }.
 // hint / help / helpTouch: the controls reminders shown in play and on the title screen.
@@ -148,13 +150,14 @@ export function levelLabel(level) {
   return `Level ${LEVELS.filter((l) => !l.boss && l.id <= level.id).length}`;
 }
 
-// Progress (highest level unlocked) is kept in this browser only.
+// Progress (highest level unlocked) is kept in this browser only, apart for each player
+// (see ../saves.js).
 const KEY = 'blueworld.unlocked';
 export function unlockedLevel() {
-  try { return Math.max(1, Number(localStorage.getItem(KEY)) || 1); } catch { return 1; }
+  try { return Math.max(1, Number(saves.store.getItem(KEY)) || 1); } catch { return 1; }
 }
 export function unlockLevel(id) {
-  try { if (id > unlockedLevel()) localStorage.setItem(KEY, String(id)); } catch { /* private mode etc. */ }
+  try { if (id > unlockedLevel()) saves.store.setItem(KEY, String(id)); } catch { /* private mode etc. */ }
 }
 // For testing: every level open at once (three quick clicks on the "B" of the title).
 export function unlockAll() { unlockLevel(LEVELS.length); }
@@ -166,7 +169,7 @@ const ORDER_FLAG = 'blueworld.bossSecond';
 const FALCON_FLAG = 'blueworld.falconFourth';
 export function migrateUnlocks(store) {
   try {
-    const storage = store ?? localStorage; // inside the try: some browsers throw just reading it
+    const storage = store ?? saves.store;
     if (!storage.getItem(L3_FLAG)) {
       if (Number(storage.getItem(KEY)) === 2) storage.setItem(KEY, '3');
       storage.setItem(L3_FLAG, '1');
