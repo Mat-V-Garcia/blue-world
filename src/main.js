@@ -375,7 +375,27 @@ function loveBugOut(from, dx, dz, out) {
 const loveBugAhead = () => loveBugOut(player.pos, Math.sin(player.yaw), Math.cos(player.yaw));
 
 // held: the lizard is in Papa Gator's mouth, so it is not knocked away or made safe
+// Out of life: "Game Over" comes up, the picture turns dim, and the level starts over from the
+// beginning: pebbles back, life full and, on a boss level, the boss waiting again.
+const GAME_OVER_TIME = 2800; // how long the words stay up, in milliseconds
+function gameOver() {
+  if (state === 'over') return;
+  state = 'over';
+  music.stop();
+  releaseAll();
+  $('toast').classList.remove('show'); // (an "Ouch!" still up would show through the words)
+  $('over').classList.add('show');
+  setTimeout(() => {
+    reset();
+    state = 'play';
+    waitMusic();
+    invuln = 2.5;
+    $('over').classList.remove('show');
+  }, GAME_OVER_TIME);
+}
+
 function getHurt(from, held = false) {
+  if (hearts <= 0) return; // already out of life
   hearts--;
   if (!held) invuln = INVULN_TIME;
   if (!held) player.hurt(from.x, from.z);
@@ -384,29 +404,8 @@ function getHurt(from, held = false) {
   const h = $('hearts');
   h.classList.add('shake');
   setTimeout(() => h.classList.remove('shake'), 400);
-  if (hearts <= 0) {
-    // out of hearts: back to the start, pebbles kept. On the boss level the whole level
-    // starts over instead: pebbles back, boss waiting again with full health.
-    toast(boss ? 'Ouch! Starting the level again' : 'Ouch! Back to the start');
-    $('flash').classList.add('show');
-    setTimeout(() => {
-      if (boss) {
-        reset();
-        waitMusic();
-        invuln = 2.5;
-        $('flash').classList.remove('show');
-        return;
-      }
-      player.respawn();
-      camYaw = player.yaw + Math.PI; moveBasisYaw = camYaw;
-      camTarget.copy(player.pos);
-      hearts = MAX_HEARTS; invuln = 2.5;
-      loveBugs.clear();
-      tail.reset();
-      drawHearts();
-      $('flash').classList.remove('show');
-    }, 450);
-  } else {
+  if (hearts <= 0) gameOver();
+  else {
     toast(hearts <= MAX_HEARTS * 0.4 ? 'Ouch! Jump on an enemy for a love bug' : 'Ouch!');
   }
 }
