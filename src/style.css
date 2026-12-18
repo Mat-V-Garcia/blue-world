@@ -190,3 +190,13 @@ body.cine #skip { opacity: 1; pointer-events: auto; cursor: pointer; }
 #hud .counter, #hud .hearts, #hud .tail, #hud .bossbar { transition: opacity .3s, transform .15s; }
 body.cine #hud .counter, body.cine #hud .hearts, body.cine #hud .tail, body.cine #hud .bossbar, body.cine #hud .hint { opacity: 0 !important; }
 body.cine.boss .toast { top: calc(12vh + 16px); }
+
+/* ---------- "Do you want to save?" ----------
+   Over everything, the game waiting behind it. The answer a controller or the keys are on is ringed. */
+#ask { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: #2a1a1288; }
+#ask.hidden { display: none; }
+#ask .panel { padding: 28px 32px; }
+#ask #ask-q { font-size: 26px; font-weight: 700; color: #c45a2c; margin-bottom: 20px; }
+.ask-btns { display: flex; gap: 16px; justify-content: center; }
+.ask-btns button { min-width: 120px; padding: 12px 28px; background: #fff; color: #1d6fb0; box-shadow: 0 5px 0 #d79a6a; touch-action: manipulation; }
+.ask-btns button.on { background: #2fa7d9; color: #fff; box-shadow: 0 5px 0 #1d7aa3, 0 0 0 4px #ffd34d; }
