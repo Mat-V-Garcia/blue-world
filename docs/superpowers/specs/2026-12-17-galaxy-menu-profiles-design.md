@@ -1,6 +1,6 @@
 # The web menu becomes Galaxy: the tablet's home screen, players, and separate saves
 
-Date: 2026-12-17. Draft, waiting for approval.
+Date: 2026-12-17. Approved in conversation ("Yes, build it").
 
 ## Intent
 
