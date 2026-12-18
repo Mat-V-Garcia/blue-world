@@ -376,7 +376,8 @@ const loveBugAhead = () => loveBugOut(player.pos, Math.sin(player.yaw), Math.cos
 
 // held: the lizard is in Papa Gator's mouth, so it is not knocked away or made safe
 // Out of life: "Game Over" comes up, the picture turns dim, and the level starts over from the
-// beginning: pebbles back, life full and, on a boss level, the boss waiting again.
+// beginning: pebbles back, life full and, on a boss level, the boss waiting again. With a save in
+// this level it goes back to the save instead (the saved spot and pebbles, with full life).
 const GAME_OVER_TIME = 2800; // how long the words stay up, in milliseconds
 function gameOver() {
   if (state === 'over') return;
@@ -384,12 +385,14 @@ function gameOver() {
   music.stop();
   releaseAll();
   $('toast').classList.remove('show'); // (an "Ouch!" still up would show through the words)
+  $('over-how').textContent = hasSave() ? 'Back to your save' : '';
   $('over').classList.add('show');
   setTimeout(() => {
     reset();
     state = 'play';
     waitMusic();
     invuln = 2.5;
+    if (hasSave()) carryOn({ fullLife: true, words: 'Back at your save' });
     $('over').classList.remove('show');
   }, GAME_OVER_TIME);
 }
@@ -514,7 +517,8 @@ function askPad() {
 $('ask-yes').onclick = () => answerAsk(true);
 $('ask-no').onclick = () => answerAsk(false);
 // Put the level back the way the save left it.
-function carryOn() {
+const hasSave = () => validSpot(readSpot(), spotHere());
+function carryOn({ fullLife = false, words = 'Carrying on from your save' } = {}) {
   const s = readSpot();
   if (!validSpot(s, spotHere())) return;
   for (const i of s.taken) { const pb = pebbles.pebbles[i]; pb.taken = true; pb.group.visible = false; }
@@ -524,7 +528,7 @@ function carryOn() {
   player.yaw = s.yaw;
   camYaw = player.yaw + Math.PI; moveBasisYaw = camYaw; lastKeyCombo = '';
   camTarget.copy(player.pos);
-  hearts = s.hearts; invuln = 2.5;
+  hearts = fullLife ? MAX_HEARTS : s.hearts; invuln = 2.5;
   drawHearts();
   if (state === 'title') start(); else { waitMusic(); lockPointer(); }
   if (boss && collected >= TOTAL) { // saved during the boss fight: the boss is out, as hurt as it was
@@ -534,7 +538,7 @@ function carryOn() {
     aimAtBoss();
     if (world.boss.dark) darkWant = 1;
   }
-  toast('Carrying on from your save');
+  toast(words);
 }
 // The level is finished: its save is no longer a place to carry on from.
 function forgetSpot() { if (readSpot()?.level === LEVEL_ID) clearSpot(); }
