@@ -4,6 +4,7 @@ import { FALCON } from '../falcon.js';
 import { CAT } from '../mamaCat.js';
 import { PAPA } from '../papaGator.js';
 import { LOVE } from '../loveBugs.js';
+import { saves } from '../saves.js';
 
 // The difficulty levels, chosen on the title screen and used for every level.
 // Everything a difficulty changes is in this one file. main.js runs a level's world
@@ -76,13 +77,13 @@ const playable = (id) => Object.hasOwn(DIFFICULTIES, id ?? '') && !DIFFICULTIES[
 const KEY = 'blueworld.difficulty';
 export function difficulty(store) {
   try {
-    const id = (store ?? localStorage).getItem(KEY);
+    const id = (store ?? saves.store).getItem(KEY);
     return playable(id) ? id : DEFAULT;
   } catch { return DEFAULT; }
 }
 export function setDifficulty(id, store) {
   if (!playable(id)) return false;
-  try { (store ?? localStorage).setItem(KEY, id); } catch { /* private mode etc. */ }
+  try { (store ?? saves.store).setItem(KEY, id); } catch { /* private mode etc. */ }
   return true;
 }
 
