@@ -19,7 +19,8 @@ import { makeSpot, validSpot, readSpot, writeSpot, clearSpot } from './spot.js';
 import { Player, CLING_GAP } from './player.js';
 import { createPebbles, createDust } from './pebbles.js';
 import { createLoveBugs, loveSpot, loveRules, healed } from './loveBugs.js';
-import { sfx, music, unlockOnInput } from './audio.js';
+import { sfx as sounds, music, unlockOnInput } from './audio.js';
+import { createRumble, withRumble } from './rumble.js';
 import { createTailDrop } from './tail.js';
 import { createBoss, BOSS } from './boss.js';
 import { createMamaCat } from './mamaCat.js';
@@ -30,6 +31,19 @@ import { createFlip, createRedSkin } from './flip.js';
 import { createPapaGator } from './papaGator.js';
 import { loadPapaGatorModel, bigBaby } from './papaGatorModel.js';
 import { INTRO, INTRO_LENGTH, introFor, introBlend, introLetsBossMove, introCamera } from './bossIntro.js';
+
+// ---------- Controller rumble ----------
+// A controller that can shake does so with these sounds: [heavy motor, light motor, milliseconds]
+// (see ./rumble.js). Getting hurt and hitting the boss are the big ones; a pebble is a tick.
+const rumble = createRumble();
+const sfx = withRumble(sounds, {
+  hurt: [0.9, 0.6, 220], stomp: [0.5, 0.8, 130], bite: [0.2, 0.6, 70], bossHit: [1, 0.8, 280],
+  pickup: [0, 0.5, 60], love: [0, 0.4, 100], land: [0.25, 0, 50], tail: [0.3, 0.5, 110],
+  stuck: [0.6, 0.4, 220], webbed: [0.5, 0.5, 260], web: [0.2, 0.3, 80],
+  thunder: [0.5, 0.2, 380], bellow: [0.6, 0.2, 420], screech: [0.3, 0.5, 300], win: [0.4, 0.8, 650],
+}, rumble);
+const GAME_OVER_BUZZ = [1, 1, 800];
+
 
 const TOTAL = 10;
 const $ = (id) => document.getElementById(id);
@@ -385,6 +399,7 @@ function gameOver() {
   music.stop();
   releaseAll();
   $('toast').classList.remove('show'); // (an "Ouch!" still up would show through the words)
+  rumble.buzz(...GAME_OVER_BUZZ);
   $('over-how').textContent = hasSave() ? 'Back to your save' : '';
   $('over').classList.add('show');
   setTimeout(() => {
