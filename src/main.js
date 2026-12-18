@@ -15,6 +15,7 @@ import { loadGatorModel, createSimpleGator } from './gatorModel.js';
 import { createTouchControls, isTouchDevice } from './touch.js';
 import { createPad } from './gamepad.js';
 import { HOME_URL } from './home.js';
+import { makeSpot, validSpot, readSpot, writeSpot, clearSpot } from './spot.js';
 import { Player, CLING_GAP } from './player.js';
 import { createPebbles, createDust } from './pebbles.js';
 import { createLoveBugs, loveSpot, loveRules, healed } from './loveBugs.js';
@@ -81,6 +82,7 @@ unlockOnInput(); // sound comes on at the first touch, click or key press (a lev
 const keys = {};
 let jumpPressed = false;
 addEventListener('keydown', (e) => {
+  if (ask) { askKey(e); return; } // a question is up: the keys answer it
   if (intro) { // the boss intro is playing: Space or Enter skips it, nothing else happens
     if (e.code === 'Space') e.preventDefault();
     if (!e.repeat && (e.code === 'Space' || e.code === 'Enter')) skipIntro();
@@ -90,6 +92,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space') { if (!keys.Space) jumpPressed = true; e.preventDefault(); }
   if (e.code === 'KeyF' && !keys.KeyF) bitePressed = true;
   if (e.code === 'KeyQ' && !keys.KeyQ) tailPressed = true;
+  if (!IN_HUB && state === 'play' && !e.repeat && (e.code === 'Enter' || e.code === 'NumpadEnter')) { openAsk('save'); return; }
   if (IN_HUB && !e.repeat) hubKey = e.code; // the map room: Enter plays, 1 2 3 pick a difficulty
   if (IN_HUB && state === 'title' && (e.code === 'Enter' || e.code === 'NumpadEnter')) start(); // ...and the title screen: Enter is Play
   keys[e.code] = true;
@@ -115,7 +118,8 @@ let stickBasisAng = null;
 // ---------- Controller (an Xbox pad or the like) ----------
 // Left stick moves (pushed nearly all the way = run), right stick looks. A jumps and is also
 // the Play button on every screen, X bites, B drops the tail, Y (held) does push-ups.
-// Start goes back to the map room; View/Back goes home to the menu of games.
+// Menu (Start) asks "Do you want to save?" and then goes back to the map room; View/Back goes home
+// to the menu of games.
 const pad = createPad();
 const PAD_RUN_AT = 0.85, PAD_TURN = 2.6, PAD_TILT = 1.8; // run threshold; look speeds in radians a second
 let gp = pad.poll();
@@ -128,7 +132,7 @@ function padButtons() {
   if (state === 'title') { if (p.a || p.start) start(); return; }
   if (state === 'win') { if (p.a || p.start) $('next').click(); return; }
   if (state !== 'play') return;
-  if (p.start && !IN_HUB) { goToMap(); return; }
+  if (p.start && !IN_HUB) { openAsk('save'); return; }
   if (p.x) bitePressed = true;
   if (p.b) tailPressed = true;
   if (!p.a) return;
@@ -307,6 +311,7 @@ async function init() {
   renderer.setAnimationLoop(loop);
   // straight in: a level chosen in the map room (&go), or coming back to the map room from a level
   if (QUERY.has('go') || (IN_HUB && (QUERY.has('at') || QUERY.has('room')))) start();
+  offerCarry = !IN_HUB && validSpot(readSpot(), spotHere());
 }
 
 function reset() {
@@ -434,9 +439,106 @@ $('again').onclick = () => { reset(); start(); };
 // Continue (after a win) and Map: back to the map room, beside this level's pad.
 function goToMap() { location.search = IN_HUB ? '' : new URLSearchParams({ at: String(LEVEL_ID) }).toString(); }
 $('next').onclick = goToMap;
-$('map').onclick = goToMap;
+$('map').onclick = () => { if (state === 'play' && !IN_HUB && !ask) openAsk('save'); else goToMap(); };
 $('to-map').onclick = goToMap;
 $('home').href = HOME_URL; // back to the menu of games
+
+// ---------- Save points ----------
+// Menu on a controller (Enter on a keyboard, the Map button on a tablet) stops the game and asks
+// "Do you want to save?". Yes keeps the exact spot (./spot.js); either answer then goes back to
+// the map room. B, Esc or Menu again takes the question away and the game carries on.
+// Coming into a level that has a save, the question is "Carry on from your save?" instead.
+let ask = null; // { kind: 'save' | 'carry', choice: 0 yes | 1 no } while a question is up; the game waits
+let offerCarry = false; // ask "carry on?" once the first picture has been drawn
+const spotHere = () => ({ level: LEVEL_ID, difficulty: DIFFICULTY, pebbles: pebbles.pebbles.length, maxHearts: MAX_HEARTS });
+function drawAsk() {
+  $('ask').classList.toggle('hidden', !ask);
+  if (!ask) return;
+  $('ask-q').textContent = ask.kind === 'save' ? 'Do you want to save?' : 'Carry on from your save?';
+  $('ask-yes').classList.toggle('on', ask.choice === 0);
+  $('ask-no').classList.toggle('on', ask.choice === 1);
+}
+function openAsk(kind) {
+  if (ask || IN_HUB || intro) return;
+  if (kind === 'save' && (state !== 'play' || hearts <= 0)) return;
+  ask = { kind, choice: 0 };
+  releaseAll();
+  document.exitPointerLock?.();
+  drawAsk();
+}
+function closeAsk() {
+  ask = null;
+  drawAsk();
+  releaseAll();
+  clock.getDelta(); // the wait does not count as game time
+}
+function answerAsk(yes) {
+  if (!ask) return;
+  const { kind } = ask;
+  closeAsk();
+  if (kind === 'carry') {
+    if (yes) carryOn();
+    else if (state === 'play') lockPointer();
+    return;
+  }
+  if (!yes) { goToMap(); return; }
+  const saved = writeSpot(makeSpot({
+    level: LEVEL_ID, difficulty: DIFFICULTY, pos: player.pos, yaw: player.yaw, hearts,
+    taken: pebbles.pebbles.map((p) => p.taken),
+    bossHealth: boss && boss.state !== 'hidden' ? boss.health : null,
+  }));
+  toast(saved ? 'Saved!' : "Couldn't save here");
+  state = 'leaving'; // nothing more happens to the lizard on the way out
+  setTimeout(goToMap, 900);
+}
+function cancelAsk() {
+  if (!ask) return;
+  const playing = state === 'play';
+  closeAsk();
+  if (playing) lockPointer();
+}
+function askKey(e) {
+  if (e.repeat) return;
+  if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'Tab'].includes(e.code)) { ask.choice = 1 - ask.choice; drawAsk(); e.preventDefault(); }
+  else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') { e.preventDefault(); answerAsk(ask.choice === 0); }
+  else if (e.code === 'KeyY') answerAsk(true);
+  else if (e.code === 'KeyN') answerAsk(false);
+  else if (e.code === 'Escape') cancelAsk();
+}
+function askPad() {
+  const p = gp.pressed;
+  if (p.back) { goHome(); return; }
+  if (p.left || p.right) { ask.choice = 1 - ask.choice; drawAsk(); }
+  else if (p.a) answerAsk(ask.choice === 0);
+  else if (p.b || p.start) cancelAsk();
+}
+$('ask-yes').onclick = () => answerAsk(true);
+$('ask-no').onclick = () => answerAsk(false);
+// Put the level back the way the save left it.
+function carryOn() {
+  const s = readSpot();
+  if (!validSpot(s, spotHere())) return;
+  for (const i of s.taken) { const pb = pebbles.pebbles[i]; pb.taken = true; pb.group.visible = false; }
+  collected = s.taken.length;
+  $('count').textContent = collected;
+  player.pos.set(s.x, s.y, s.z);
+  player.yaw = s.yaw;
+  camYaw = player.yaw + Math.PI; moveBasisYaw = camYaw; lastKeyCombo = '';
+  camTarget.copy(player.pos);
+  hearts = s.hearts; invuln = 2.5;
+  drawHearts();
+  if (state === 'title') start(); else { waitMusic(); lockPointer(); }
+  if (boss && collected >= TOTAL) { // saved during the boss fight: the boss is out, as hurt as it was
+    bringBossOut();
+    if (s.bossHealth) boss.health = Math.min(boss.maxHealth, s.bossHealth);
+    drawBoss();
+    aimAtBoss();
+    if (world.boss.dark) darkWant = 1;
+  }
+  toast('Carrying on from your save');
+}
+// The level is finished: its save is no longer a place to carry on from.
+function forgetSpot() { if (readSpot()?.level === LEVEL_ID) clearSpot(); }
 
 // Switching level reloads the page with ?level=N (keeps memory clean); &go starts it.
 function goToLevel(id, autostart) {
@@ -706,6 +808,7 @@ function bossFrame(dt, playing) {
   }
   if (ev.defeated && state === 'play') {
     state = 'win';
+    forgetSpot();
     if (LEVELS[LEVEL_ID]) unlockLevel(LEVELS[LEVEL_ID].id); // at once: leaving by the Map button before the win screen must not lose it
     music.stop();
     darkWant = 0; // the lights come back on
@@ -748,6 +851,7 @@ function loop() { frame(Math.min(clock.getDelta(), 1 / 30)); }
 
 // One step of the game. Split from loop() so tests can step it by hand (__game.frame).
 function frame(dt) {
+  if (ask) { gp = pad.poll(); askPad(); flip.render(scene, camera); return; } // a question is up: the game waits
   t += dt;
   if (intro) stepIntro(dt);
   gp = pad.poll();
@@ -896,6 +1000,7 @@ function frame(dt) {
       startIntro();
     } else if (collected === TOTAL) {
       state = 'win';
+      forgetSpot();
       if (LEVEL_ID < LEVELS.length) unlockLevel(LEVEL_ID + 1); // at once (see the boss's win)
       music.stop();
       sfx.win();
@@ -968,6 +1073,7 @@ function frame(dt) {
 
   if (boss && world.boss.dark) stepDark(dt);
   flip.render(scene, camera);
+  if (offerCarry && t > 0.7) { offerCarry = false; openAsk('carry'); } // (once the camera has settled behind the lizard)
 }
 
 init();

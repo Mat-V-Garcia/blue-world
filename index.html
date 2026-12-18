@@ -47,7 +47,7 @@
       <button id="to-map" class="secondary">Map</button>
       <p class="small mouse-only" id="help"></p>
       <p class="small touch-only" id="help-touch"></p>
-      <p class="small pad-only">Controller: left stick moves (push far to run) · right stick looks · A jump · X bite · B tail · Y push-ups · Start map · View all games</p>
+      <p class="small pad-only">Controller: left stick moves (push far to run) · right stick looks · A jump · X bite · B tail · Y push-ups · Menu save, then map · View all games</p>
     </div>
   </div>
 
@@ -80,6 +80,14 @@
     <div class="bar bottom"></div>
     <div class="card"><div id="cine-name"></div><div id="cine-line"></div></div>
     <button id="skip">Skip <span aria-hidden="true">▸▸</span></button>
+  </div>
+
+  <!-- "Do you want to save?" (and "Carry on from your save?"): the game waits for Yes or No -->
+  <div id="ask" class="hidden" role="dialog" aria-labelledby="ask-q">
+    <div class="panel">
+      <p id="ask-q">Do you want to save?</p>
+      <div class="ask-btns"><button id="ask-yes">Yes</button><button id="ask-no">No</button></div>
+    </div>
   </div>
 
   <div id="paused" class="hidden">Click to look around</div>
