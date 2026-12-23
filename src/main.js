@@ -466,13 +466,16 @@ $('home').href = HOME_URL; // back to the menu of games
 // "Do you want to save?". Yes keeps the exact spot (./spot.js); either answer then goes back to
 // the map room. B, Esc or Menu again takes the question away and the game carries on.
 // Coming into a level that has a save, the question is "Carry on from your save?" instead.
-let ask = null; // { kind: 'save' | 'carry', choice: 0 yes | 1 no } while a question is up; the game waits
+// On either, X on a controller asks "Delete your save?" (No is lit first). Yes throws away the
+// saved spot and nothing else: the levels that are open stay open.
+let ask = null; // { kind: 'save' | 'carry' | 'delete', choice: 0 yes | 1 no, from } while a question is up; the game waits
 let offerCarry = false; // ask "carry on?" once the first picture has been drawn
 const spotHere = () => ({ level: LEVEL_ID, difficulty: DIFFICULTY, pebbles: pebbles.pebbles.length, maxHearts: MAX_HEARTS });
 function drawAsk() {
   $('ask').classList.toggle('hidden', !ask);
   if (!ask) return;
-  $('ask-q').textContent = ask.kind === 'save' ? 'Do you want to save?' : 'Carry on from your save?';
+  $('ask-q').textContent = ask.kind === 'save' ? 'Do you want to save?' : ask.kind === 'delete' ? 'Delete your save?' : 'Carry on from your save?';
+  $('ask-x').classList.toggle('hidden', !(ask.kind !== 'delete' && gp.connected && hasSave()));
   $('ask-yes').classList.toggle('on', ask.choice === 0);
   $('ask-no').classList.toggle('on', ask.choice === 1);
 }
@@ -492,7 +495,15 @@ function closeAsk() {
 }
 function answerAsk(yes) {
   if (!ask) return;
-  const { kind } = ask;
+  const { kind, from } = ask;
+  if (kind === 'delete') {
+    if (yes) { clearSpot(); toast('Save deleted'); }
+    // back to "Do you want to save?"; with the save gone there is nothing left to carry on from
+    if (from === 'save' || !yes) { ask = { kind: from, choice: 0 }; drawAsk(); return; }
+    closeAsk();
+    if (state === 'play') lockPointer();
+    return;
+  }
   closeAsk();
   if (kind === 'carry') {
     if (yes) carryOn();
@@ -511,6 +522,7 @@ function answerAsk(yes) {
 }
 function cancelAsk() {
   if (!ask) return;
+  if (ask.kind === 'delete') { answerAsk(false); return; }
   const playing = state === 'play';
   closeAsk();
   if (playing) lockPointer();
@@ -529,6 +541,8 @@ function askPad() {
   if (p.left || p.right) { ask.choice = 1 - ask.choice; drawAsk(); }
   else if (p.a) answerAsk(ask.choice === 0);
   else if (p.b || p.start) cancelAsk();
+  else if (p.x && ask.kind !== 'delete' && hasSave()) { ask = { kind: 'delete', choice: 1, from: ask.kind }; drawAsk(); }
+  else if (!$('ask-x').classList.contains('hidden') !== (ask.kind !== 'delete' && gp.connected && hasSave())) drawAsk(); // a controller just turned up
 }
 $('ask-yes').onclick = () => answerAsk(true);
 $('ask-no').onclick = () => answerAsk(false);
