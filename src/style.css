@@ -197,6 +197,7 @@ body.cine.boss .toast { top: calc(12vh + 16px); }
 #ask.hidden { display: none; }
 #ask .panel { padding: 28px 32px; }
 #ask #ask-q { font-size: 26px; font-weight: 700; color: #c45a2c; margin-bottom: 20px; }
+#ask #ask-x { margin-top: 16px; font-size: 15px; color: #8a6a55; }
 .ask-btns { display: flex; gap: 16px; justify-content: center; }
 .ask-btns button { min-width: 120px; padding: 12px 28px; background: #fff; color: #1d6fb0; box-shadow: 0 5px 0 #d79a6a; touch-action: manipulation; }
 .ask-btns button.on { background: #2fa7d9; color: #fff; box-shadow: 0 5px 0 #1d7aa3, 0 0 0 4px #ffd34d; }
