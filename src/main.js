@@ -141,13 +141,14 @@ let gp = pad.poll();
 const goHome = () => { location.href = HOME_URL; };
 function padButtons() {
   const p = gp.pressed;
-  if (p.a || p.b || p.x || p.y || p.start || gp.lx || gp.ly) document.body.classList.add('pad-mode'); // hides the mouse hint
+  if (p.a || p.b || p.x || p.y || p.start || p.guide || gp.lx || gp.ly) document.body.classList.add('pad-mode'); // hides the mouse hint
   if (p.back) { goHome(); return; }
   if (intro) { if (p.a || p.start) skipIntro(); return; }
   if (state === 'title') { if (p.a || p.start) start(); return; }
   if (state === 'win') { if (p.a || p.start) $('next').click(); return; }
   if (state !== 'play') return;
   if (p.start && !IN_HUB) { openAsk('save'); return; }
+  if (p.guide && !IN_HUB) { openAsk('pause'); return; }
   if (p.x) bitePressed = true;
   if (p.b) tailPressed = true;
   if (!p.a) return;
@@ -468,20 +469,29 @@ $('home').href = HOME_URL; // back to the menu of games
 // Coming into a level that has a save, the question is "Carry on from your save?" instead.
 // On either, X on a controller asks "Delete your save?" (No is lit first). Yes throws away the
 // saved spot and nothing else: the levels that are open stay open.
-let ask = null; // { kind: 'save' | 'carry' | 'delete', choice: 0 yes | 1 no, from } while a question is up; the game waits
+// The Xbox button is "Pause": Continue (lit first), Save, or Delete save. Save keeps the spot and
+// the game carries on right there; the Xbox button again, or B, carries on too.
+let ask = null; // { kind: 'save' | 'carry' | 'delete' | 'pause', choice: 0 yes | 1 no (pause: 0 continue | 1 save | 2 delete), from } while a question is up; the game waits
+const PAUSE_IDS = ['pause-go', 'pause-save', 'pause-del'];
 let offerCarry = false; // ask "carry on?" once the first picture has been drawn
 const spotHere = () => ({ level: LEVEL_ID, difficulty: DIFFICULTY, pebbles: pebbles.pebbles.length, maxHearts: MAX_HEARTS });
+const showX = () => !!ask && ask.kind !== 'delete' && ask.kind !== 'pause' && gp.connected && hasSave();
 function drawAsk() {
   $('ask').classList.toggle('hidden', !ask);
   if (!ask) return;
-  $('ask-q').textContent = ask.kind === 'save' ? 'Do you want to save?' : ask.kind === 'delete' ? 'Delete your save?' : 'Carry on from your save?';
-  $('ask-x').classList.toggle('hidden', !(ask.kind !== 'delete' && gp.connected && hasSave()));
+  const pause = ask.kind === 'pause';
+  $('ask-q').textContent = pause ? 'Pause' : ask.kind === 'save' ? 'Do you want to save?' : ask.kind === 'delete' ? 'Delete your save?' : 'Carry on from your save?';
+  $('ask-yn').classList.toggle('hidden', pause);
+  $('ask-pause').classList.toggle('hidden', !pause);
+  PAUSE_IDS.forEach((id, i) => $(id).classList.toggle('on', pause && ask.choice === i));
+  if (pause) $('pause-del').disabled = !hasSave();
+  $('ask-x').classList.toggle('hidden', !showX());
   $('ask-yes').classList.toggle('on', ask.choice === 0);
   $('ask-no').classList.toggle('on', ask.choice === 1);
 }
 function openAsk(kind) {
   if (ask || IN_HUB || intro) return;
-  if (kind === 'save' && (state !== 'play' || hearts <= 0)) return;
+  if (kind !== 'carry' && (state !== 'play' || hearts <= 0)) return;
   ask = { kind, choice: 0 };
   releaseAll();
   document.exitPointerLock?.();
@@ -499,6 +509,7 @@ function answerAsk(yes) {
   if (kind === 'delete') {
     if (yes) { clearSpot(); toast('Save deleted'); }
     // back to "Do you want to save?"; with the save gone there is nothing left to carry on from
+    if (from === 'pause') { ask = { kind: 'pause', choice: yes ? 0 : 2 }; drawAsk(); return; }
     if (from === 'save' || !yes) { ask = { kind: from, choice: 0 }; drawAsk(); return; }
     closeAsk();
     if (state === 'play') lockPointer();
@@ -511,14 +522,29 @@ function answerAsk(yes) {
     return;
   }
   if (!yes) { goToMap(); return; }
+  keepSpot();
+  state = 'leaving'; // nothing more happens to the lizard on the way out
+  setTimeout(goToMap, 900);
+}
+function keepSpot() {
   const saved = writeSpot(makeSpot({
     level: LEVEL_ID, difficulty: DIFFICULTY, pos: player.pos, yaw: player.yaw, hearts,
     taken: pebbles.pebbles.map((p) => p.taken),
     bossHealth: boss && boss.state !== 'hidden' ? boss.health : null,
   }));
   toast(saved ? 'Saved!' : "Couldn't save here");
-  state = 'leaving'; // nothing more happens to the lizard on the way out
-  setTimeout(goToMap, 900);
+}
+// One of the three on "Pause" was chosen.
+function pausePick(i) {
+  if (ask?.kind !== 'pause') return;
+  if (i === 2) { if (hasSave()) { ask = { kind: 'delete', choice: 1, from: 'pause' }; drawAsk(); } return; }
+  if (i === 1) keepSpot();
+  cancelAsk(); // and the game carries on
+}
+function pauseMove(by) {
+  const n = hasSave() ? 3 : 2; // without a save, Delete save can't be lit
+  ask.choice = (Math.min(ask.choice, n - 1) + by + n) % n;
+  drawAsk();
 }
 function cancelAsk() {
   if (!ask) return;
@@ -529,6 +555,13 @@ function cancelAsk() {
 }
 function askKey(e) {
   if (e.repeat) return;
+  if (ask.kind === 'pause') {
+    if (['ArrowUp', 'ArrowLeft', 'KeyW', 'KeyA'].includes(e.code)) { pauseMove(-1); e.preventDefault(); }
+    else if (['ArrowDown', 'ArrowRight', 'KeyS', 'KeyD', 'Tab'].includes(e.code)) { pauseMove(1); e.preventDefault(); }
+    else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') { e.preventDefault(); pausePick(ask.choice); }
+    else if (e.code === 'Escape') cancelAsk();
+    return;
+  }
   if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'Tab'].includes(e.code)) { ask.choice = 1 - ask.choice; drawAsk(); e.preventDefault(); }
   else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') { e.preventDefault(); answerAsk(ask.choice === 0); }
   else if (e.code === 'KeyY') answerAsk(true);
@@ -538,14 +571,22 @@ function askKey(e) {
 function askPad() {
   const p = gp.pressed;
   if (p.back) { goHome(); return; }
+  if (ask.kind === 'pause') {
+    if (p.up || p.left) pauseMove(-1);
+    else if (p.down || p.right) pauseMove(1);
+    else if (p.a) pausePick(ask.choice);
+    else if (p.b || p.guide || p.start) cancelAsk();
+    return;
+  }
   if (p.left || p.right) { ask.choice = 1 - ask.choice; drawAsk(); }
   else if (p.a) answerAsk(ask.choice === 0);
   else if (p.b || p.start) cancelAsk();
   else if (p.x && ask.kind !== 'delete' && hasSave()) { ask = { kind: 'delete', choice: 1, from: ask.kind }; drawAsk(); }
-  else if (!$('ask-x').classList.contains('hidden') !== (ask.kind !== 'delete' && gp.connected && hasSave())) drawAsk(); // a controller just turned up
+  else if (!$('ask-x').classList.contains('hidden') !== showX()) drawAsk(); // a controller just turned up
 }
 $('ask-yes').onclick = () => answerAsk(true);
 $('ask-no').onclick = () => answerAsk(false);
+PAUSE_IDS.forEach((id, i) => { $(id).onclick = () => pausePick(i); });
 // Put the level back the way the save left it.
 const hasSave = () => validSpot(readSpot(), spotHere());
 function carryOn({ fullLife = false, words = 'Carrying on from your save' } = {}) {
