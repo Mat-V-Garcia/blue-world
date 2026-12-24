@@ -147,8 +147,7 @@ function padButtons() {
   if (state === 'title') { if (p.a || p.start) start(); return; }
   if (state === 'win') { if (p.a || p.start) $('next').click(); return; }
   if (state !== 'play') return;
-  if (p.start && !IN_HUB) { openAsk('save'); return; }
-  if (p.guide && !IN_HUB) { openAsk('pause'); return; }
+  if (p.start && !IN_HUB) { openAsk('pause'); return; }
   if (p.x) bitePressed = true;
   if (p.b) tailPressed = true;
   if (!p.a) return;
@@ -469,10 +468,11 @@ $('home').href = HOME_URL; // back to the menu of games
 // Coming into a level that has a save, the question is "Carry on from your save?" instead.
 // On either, X on a controller asks "Delete your save?" (No is lit first). Yes throws away the
 // saved spot and nothing else: the levels that are open stay open.
-// The Xbox button is "Pause": Continue (lit first), Save, or Delete save. Save keeps the spot and
-// the game carries on right there; the Xbox button again, or B, carries on too.
-let ask = null; // { kind: 'save' | 'carry' | 'delete' | 'pause', choice: 0 yes | 1 no (pause: 0 continue | 1 save | 2 delete), from } while a question is up; the game waits
-const PAUSE_IDS = ['pause-go', 'pause-save', 'pause-del'];
+// Menu on a controller is "Pause": Continue (lit first), Save, Delete save, or Map room. Save keeps
+// the spot and the game carries on right there; Menu again, or B, carries on too. Map room leaves
+// the level without saving. (Enter and the Map button still ask "Do you want to save?".)
+let ask = null; // { kind: 'save' | 'carry' | 'delete' | 'pause', choice: 0 yes | 1 no (pause: 0 continue | 1 save | 2 delete | 3 map room), from } while a question is up; the game waits
+const PAUSE_IDS = ['pause-go', 'pause-save', 'pause-del', 'pause-map'];
 let offerCarry = false; // ask "carry on?" once the first picture has been drawn
 const spotHere = () => ({ level: LEVEL_ID, difficulty: DIFFICULTY, pebbles: pebbles.pebbles.length, maxHearts: MAX_HEARTS });
 const showX = () => !!ask && ask.kind !== 'delete' && ask.kind !== 'pause' && gp.connected && hasSave();
@@ -534,16 +534,17 @@ function keepSpot() {
   }));
   toast(saved ? 'Saved!' : "Couldn't save here");
 }
-// One of the three on "Pause" was chosen.
+// One of the choices on "Pause" was made.
 function pausePick(i) {
   if (ask?.kind !== 'pause') return;
   if (i === 2) { if (hasSave()) { ask = { kind: 'delete', choice: 1, from: 'pause' }; drawAsk(); } return; }
+  if (i === 3) { closeAsk(); goToMap(); return; }
   if (i === 1) keepSpot();
   cancelAsk(); // and the game carries on
 }
 function pauseMove(by) {
-  const n = hasSave() ? 3 : 2; // without a save, Delete save can't be lit
-  ask.choice = (Math.min(ask.choice, n - 1) + by + n) % n;
+  const n = PAUSE_IDS.length;
+  do ask.choice = (ask.choice + by + n) % n; while (ask.choice === 2 && !hasSave()); // without a save, Delete save can't be lit
   drawAsk();
 }
 function cancelAsk() {
