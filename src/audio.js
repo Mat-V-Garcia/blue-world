@@ -137,8 +137,22 @@ function parseLead(text) {
 const pitch = (scale, root, step, raise = false) => { const d = ((step % 7) + 7) % 7; return 440 * Math.pow(2, (root + 12 * Math.floor(step / 7) + scale[d] + (raise && d === 6 ? 1 : 0) - 69) / 12); };
 
 let playing = null; // { timer, bus }
+// The music can be turned off (Pause has the switch); the sounds of the game stay. It is remembered.
+let musicOn = true, tap = null; // tap: every tune goes through this on its way out
+try { musicOn = localStorage.getItem('blueworld.music') !== 'off'; } catch { /* private mode */ }
+function musicOut(a) {
+  if (!tap) { tap = a.createGain(); tap.gain.value = musicOn ? 1 : 0; tap.connect(a.destination); }
+  return tap;
+}
 let hissBuf = null;
 export const music = {
+  get on() { return musicOn; },
+  toggle() {
+    musicOn = !musicOn;
+    if (tap) tap.gain.value = musicOn ? 1 : 0;
+    try { localStorage.setItem('blueworld.music', musicOn ? 'on' : 'off'); } catch { /* private mode */ }
+    return musicOn;
+  },
   // kind: a boss kind ('tarantula', 'falcon', 'cat', 'papa'), 'wait' for before the boss comes out, or
   // 'explore' / 'exploreDark' for a level with no boss. Starting the tune already playing does nothing.
   start(kind) {
@@ -148,7 +162,7 @@ export const music = {
     const a = ac();
     const bus = a.createGain();
     bus.gain.value = tune.volume ?? 0.55;
-    bus.connect(a.destination);
+    bus.connect(musicOut(a));
     if (!hissBuf) {
       hissBuf = a.createBuffer(1, a.sampleRate * 0.2, a.sampleRate);
       const d = hissBuf.getChannelData(0);

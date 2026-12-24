@@ -137,7 +137,7 @@ let stickBasisAng = null;
 // to the menu of games.
 const pad = createPad();
 const PAD_RUN_AT = 0.85, PAD_TURN = 2.6, PAD_TILT = 1.8; // run threshold; look speeds in radians a second
-let gp = pad.poll();
+let gp = pad.poll(), padHere = false;
 const goHome = () => { location.href = HOME_URL; };
 function padButtons() {
   const p = gp.pressed;
@@ -468,11 +468,13 @@ $('home').href = HOME_URL; // back to the menu of games
 // Coming into a level that has a save, the question is "Carry on from your save?" instead.
 // On either, X on a controller asks "Delete your save?" (No is lit first). Yes throws away the
 // saved spot and nothing else: the levels that are open stay open.
-// Menu on a controller is "Pause": Continue (lit first), Save, Delete save, or Map room. Save keeps
+// Menu on a controller is "Pause": Continue (lit first), Save, Delete save, Music, Map room, or
+// Back to Galaxy. Music turns the tune off or on and stays on Pause. A controller that goes away
+// mid-level (switched off, out of battery) brings Pause up too. Save keeps
 // the spot and the game carries on right there; Menu again, or B, carries on too. Map room leaves
 // the level without saving. (Enter and the Map button still ask "Do you want to save?".)
-let ask = null; // { kind: 'save' | 'carry' | 'delete' | 'pause', choice: 0 yes | 1 no (pause: 0 continue | 1 save | 2 delete | 3 map room), from } while a question is up; the game waits
-const PAUSE_IDS = ['pause-go', 'pause-save', 'pause-del', 'pause-map'];
+let ask = null; // { kind: 'save' | 'carry' | 'delete' | 'pause', choice: 0 yes | 1 no (pause: 0 continue | 1 save | 2 delete | 3 music | 4 map room | 5 galaxy), from } while a question is up; the game waits
+const PAUSE_IDS = ['pause-go', 'pause-save', 'pause-del', 'pause-music', 'pause-map', 'pause-home'];
 let offerCarry = false; // ask "carry on?" once the first picture has been drawn
 const spotHere = () => ({ level: LEVEL_ID, difficulty: DIFFICULTY, pebbles: pebbles.pebbles.length, maxHearts: MAX_HEARTS });
 const showX = () => !!ask && ask.kind !== 'delete' && ask.kind !== 'pause' && gp.connected && hasSave();
@@ -484,7 +486,7 @@ function drawAsk() {
   $('ask-yn').classList.toggle('hidden', pause);
   $('ask-pause').classList.toggle('hidden', !pause);
   PAUSE_IDS.forEach((id, i) => $(id).classList.toggle('on', pause && ask.choice === i));
-  if (pause) $('pause-del').disabled = !hasSave();
+  if (pause) { $('pause-del').disabled = !hasSave(); $('pause-music').textContent = music.on ? 'Music: on' : 'Music: off'; }
   $('ask-x').classList.toggle('hidden', !showX());
   $('ask-yes').classList.toggle('on', ask.choice === 0);
   $('ask-no').classList.toggle('on', ask.choice === 1);
@@ -538,7 +540,9 @@ function keepSpot() {
 function pausePick(i) {
   if (ask?.kind !== 'pause') return;
   if (i === 2) { if (hasSave()) { ask = { kind: 'delete', choice: 1, from: 'pause' }; drawAsk(); } return; }
-  if (i === 3) { closeAsk(); goToMap(); return; }
+  if (i === 3) { music.toggle(); ask.choice = 3; drawAsk(); return; }
+  if (i === 4) { closeAsk(); goToMap(); return; }
+  if (i === 5) { goHome(); return; }
   if (i === 1) keepSpot();
   cancelAsk(); // and the game carries on
 }
@@ -926,10 +930,12 @@ function loop() { frame(Math.min(clock.getDelta(), 1 / 30)); }
 
 // One step of the game. Split from loop() so tests can step it by hand (__game.frame).
 function frame(dt) {
-  if (ask) { gp = pad.poll(); askPad(); flip.render(scene, camera); return; } // a question is up: the game waits
+  if (ask) { gp = pad.poll(); padHere = gp.connected; askPad(); flip.render(scene, camera); return; } // a question is up: the game waits
   t += dt;
   if (intro) stepIntro(dt);
   gp = pad.poll();
+  if (padHere && !gp.connected && !IN_HUB) openAsk('pause'); // the controller went away: the game waits
+  padHere = gp.connected;
   padButtons();
   const playing = state === 'play';
   if (playing && (gp.rx || gp.ry)) { // right stick: look around
